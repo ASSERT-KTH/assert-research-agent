@@ -92,6 +92,13 @@ data_seen = ["data/train.csv"]   # every path looked at, kept current
 - Every entry of the report says `CONFIRMATORY` or `EXPLORATORY` (`hook:check_report`). A confirmatory entry carries its pre-registration and verdict; an exploratory one its log, fork count and effect sizes, and no verdict. *Prevents: an exploratory p-value reported under a confirmatory verdict.*
 - A number of the paper traced to exploratory results says "exploratory" in its paragraph (`numbers/exploratory-unlabelled`). *Prevents: a reader taking a forked p-value at face value.*
 
+### Purpose and approach (ideas and experiments)
+
+- An idea and an experiment state why they are done, as one `purpose`: `open-question` (no hypothesis yet; exploratory), `explanation` (why or where an already observed effect is computed), `confirmation` (a pre-registered test of a stated hypothesis on unseen data, including a re-run of one's own result), `external-validity` (does a known result hold on other models, languages, data or prompt forms), `instrument-validity` (is a measuring tool trustworthy) or `replication` (re-running a published paper's claim). *Prevents: a backlog that cannot be balanced or filtered by what each item would teach.*
+- An explanation points at the observation it explains (`explains`: report sections or experiment ids); a replication names each paper and claim (`replicates = [{ paper, claim }]`), the paper linked to its related-work entry, which exists only once its full text was read. *Prevents: explaining an effect nobody measured, and "replicating" a paper from its abstract.*
+- They also state how the model is examined, one or more `approach`: `probing`, `causal` (patching, ablation), `weight-reading`, `weight-editing` (weights changed by hand, not trained: weight-space programming), `intervention` (steering, fine-tuning) or `behavioural` (outputs only). Purpose and approach are independent: a steering experiment can be an explanation or a confirmation.
+- Both fields are optional in the schemas, for backward compatibility; a repository makes them mandatory in its own checks.
+
 ### Ideas (what to do next)
 
 - A candidate next experiment is an idea: one file `ideas/<id>.toml` ([idea-v1](schemas/idea-v1.json)), never a "Tasks" or "Future work" list in a report. It says what to do and what it would tell (`question`), where it comes from (`origin`) and its `status`: `open`, `started` (by an `experiment`), `done` (`answered_by` a report section) or `dropped` (with a `reason`). *Prevents: follow-ups scattered across reports, that nobody can rank, and ideas silently forgotten or done twice.*
@@ -103,6 +110,9 @@ schema = "https://github.com/ASSERT-KTH/assert-research-agent/blob/main/schemas/
 id = "readout-probe"
 title = "Probe values at the readout position instead of the use site"
 question = "Probe at the readout position instead of the use site. Predict the curve from the patching plot, then measure it."
+purpose = "explanation"
+explains = ["findings-execution-state.md#where-the-value-is-computed", "exp09"]
+approach = ["probing"]
 status = "open"
 added = "2026-12-05"
 origin = ["findings-execution-state.md", "exp09"]
@@ -126,6 +136,8 @@ schema = "https://github.com/ASSERT-KTH/assert-research-agent/blob/main/schemas/
 id = "exp06"
 title = "Repairing the method readout"
 question = "Does a value context (`_o = x.`) repair the method readout?"
+purpose = "instrument-validity"
+approach = ["causal", "behavioural"]
 mode = "exploratory"
 status = "done"
 started = 2026-10-08
