@@ -26,7 +26,7 @@ report = ["REPORT.md", "NOTES.md", "README.md"]   # the written record
 ```
 - The paper is LaTeX sources or a PDF. When both exist, the LaTeX sources are audited. *Prevents: auditing a stale PDF that no longer matches the sources.*
 - A Markdown document that states results (a findings file, a report) carries TOML front matter (`+++ ... +++`) with its structured data, starting with `schema = "https://github.com/ASSERT-KTH/assert-research-agent/blob/main/schemas/document-v1.json"`, and is declared in `[paper] md`; its numbers are then audited as a paper's. A Markdown file without front matter is not audited. *Prevents: results stated in Markdown, the usual form of a findings file, escaping the audit that a paper gets.*
-- Every structured data file names its schema in a mandatory `schema` key: the URL of a versioned JSON Schema in [`schemas/`](schemas/) of this repository (`https://github.com/ASSERT-KTH/assert-research-agent/blob/main/schemas/<name>-v<n>.json`). A missing or unknown URL is a defect (`schema/missing`, `schema/unknown`; refused by `hook:gate_run`). The schemas: [`audit-v1`](schemas/audit-v1.json) (`osaudit.toml`), [`prereg-v1`](schemas/prereg-v1.json) (pre-registration front matter), [`exploration-log-v1`](schemas/exploration-log-v1.json), [`document-v1`](schemas/document-v1.json) (front matter of an audited Markdown document), [`provenance-v1`](schemas/provenance-v1.json) (results provenance, written by `osaudit run`). *Prevents: a data file whose format cannot be found, checked or evolved; whoever finds one is led back to these conventions.*
+- Every structured data file names its schema in a mandatory `schema` key: the URL of a versioned JSON Schema in [`schemas/`](schemas/) of this repository (`https://github.com/ASSERT-KTH/assert-research-agent/blob/main/schemas/<name>-v<n>.json`). A missing or unknown URL is a defect (`schema/missing`, `schema/unknown`; refused by `hook:gate_run`). The schemas: [`audit-v1`](schemas/audit-v1.json) (`osaudit.toml`), [`prereg-v1`](schemas/prereg-v1.json) (pre-registration front matter), [`exploration-log-v1`](schemas/exploration-log-v1.json), [`document-v1`](schemas/document-v1.json) (front matter of an audited Markdown document), [`provenance-v1`](schemas/provenance-v1.json) (results provenance, written by `osaudit run`), [`experiment-v1`](schemas/experiment-v1.json) (`experiment.toml`, one per experiment). *Prevents: a data file whose format cannot be found, checked or evolved; whoever finds one is led back to these conventions.*
 - Every machine-readable file of the audit (configuration, derivations, ledgers) is TOML. *Prevents: two parsers, two sets of quoting rules, two ways to be wrong.*
 - An entry of `osaudit.toml` that matches nothing in the paper is a defect, and is reported. *Prevents: allow-lists and derivations that outlive the text they justified.*
 
@@ -111,6 +111,40 @@ origin = ["findings-execution-state.md", "exp09"]
 ```toml
 schema = "https://github.com/ASSERT-KTH/assert-research-agent/blob/main/schemas/idea-queue-v1.json"
 order = ["readout-probe"]   # the next idea first
+```
+
+### Experiments
+
+- Every experiment, confirmatory or exploratory, has a directory with an `experiment.toml` ([`experiment-v1`](schemas/experiment-v1.json)), the single source of its metadata: question, mode, status, dates, pre-registrations, models, scripts, and runs. Its README and any summary table listing experiments are generated from it, never edited by hand. *Prevents: an experiment that only re-ran other scripts with new flags, and so has no visible code or command.*
+- A run records the code it ran, the exact command (or `command not recorded`), the launch script, the results it wrote, and its instrument check with the check's outcome on the committed results. Every results entry belongs to exactly one run. *Prevents: results whose producing command is known only to a shell history on a remote machine.*
+- A check passes iff `bash -e -c CHECK` exits 0, so a failure inside a loop fails the check, and `check_passes` is re-verified by running it. *Prevents: a loop of checks whose exit status is its last iteration's, recorded as passing.*
+- Launch scripts are committed in the experiment directory before they run on a remote host. *Prevents: the provenance of a result living only on the machine that computed it.*
+
+```toml
+schema = "https://github.com/ASSERT-KTH/assert-research-agent/blob/main/schemas/experiment-v1.json"
+id = "exp06"
+title = "Repairing the method readout"
+question = "Does a value context (`_o = x.`) repair the method readout?"
+mode = "exploratory"
+status = "done"
+started = 2026-10-08
+table = "interventions"
+
+[[verdict]]
+strength = "Moderate"
+qualifier = "4 models; the repaired readout passes its check on all four"
+summary = "the failure came from the prompt, not the model"
+findings = "../../findings-type-stability.md#exp06"
+
+[[runs]]
+name = "method_assign_30b"
+host = "gpu1"
+code = ["../exp02_type_binding/patch.py"]
+command = "python patch.py RUN30/programs.jsonl RUN30 out --readout method_assign"
+launch_scripts = ["run.sh"]
+results = ["../../results/exp06_method_assign_30b/"]
+check = "python check.py results/exp06_method_assign_30b"
+check_passes = true
 ```
 
 ## Numbers

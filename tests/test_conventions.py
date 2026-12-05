@@ -148,3 +148,20 @@ def test_idea_examples_validate() -> None:
             jsonschema().validate(b, schema("idea-v1"))
     with pytest.raises(jsonschema().ValidationError):  # an id is queued once
         jsonschema().validate({**queue, "order": [idea["id"], idea["id"]]}, schema("idea-queue-v1"))
+
+
+def test_experiment_example_validates() -> None:
+    import copy
+
+    block = re.search(r'```toml\n(schema = "[^"]*experiment-v1.json"\n.*?)```', CONVENTIONS, re.DOTALL)
+    assert block, "CONVENTIONS.md must show an experiment.toml example"
+    data = tomllib.loads(block.group(1))
+    data["started"] = data["started"].isoformat()  # TOML dates are validated as ISO strings
+    jsonschema().validate(data, schema("experiment-v1"))
+    no_schema = {k: v for k, v in data.items() if k != "schema"}
+    unregistered = {**data, "mode": "confirmatory"}  # confirmatory needs prereg
+    no_outcome = copy.deepcopy(data)
+    del no_outcome["runs"][0]["check_passes"]  # a check without its outcome
+    for broken in (no_schema, unregistered, no_outcome):
+        with pytest.raises(jsonschema().ValidationError):
+            jsonschema().validate(broken, schema("experiment-v1"))
