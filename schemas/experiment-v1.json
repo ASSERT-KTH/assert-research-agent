@@ -45,7 +45,7 @@
         "instrument-validity",
         "replication"
       ],
-      "description": "Why the experiment is (to be) done, one per experiment. open-question: no hypothesis yet, exploratory; explanation: why or where an already observed effect is computed (`explains` points at the observation); confirmation: a pre-registered test of a stated hypothesis on unseen data (including a re-run of one's own result); external-validity: does a known result hold on other models, languages, data or prompt forms; instrument-validity: is a measuring tool trustworthy (controls, known negatives, held-out selection); replication: re-running a published paper's claim (`replicates` names the paper and the claim)."
+      "description": "Why the experiment is (to be) done, one per experiment. open-question: no hypothesis yet, exploratory; explanation: why or how an already observed effect arises (`explains` points at the observation); confirmation: a pre-registered test of a stated hypothesis on unseen data (including a re-run of one's own result); external-validity: does a known result hold on other systems, data or settings; instrument-validity: is a measuring tool trustworthy (controls, known negatives, held-out selection); replication: re-running a published paper's claim (`replicates` names the paper and the claim)."
     },
     "explains": {
       "type": "array",
@@ -80,22 +80,6 @@
         }
       },
       "description": "Purpose replication: the published claims re-run, one entry per paper and claim."
-    },
-    "approach": {
-      "type": "array",
-      "minItems": 1,
-      "uniqueItems": true,
-      "items": {
-        "enum": [
-          "probing",
-          "causal",
-          "weight-reading",
-          "weight-editing",
-          "intervention",
-          "behavioural"
-        ]
-      },
-      "description": "How the model is examined, one or more. probing: a trained read-out of activations; causal: activation patching or ablation; weight-reading: the weights read directly (e.g. OV/QK circuits through the vocabulary); weight-editing: weights changed by hand, not by training (weight-space programming); intervention: steering or fine-tuning to change behaviour; behavioural: the model's outputs only."
     },
     "question_link": {
       "type": "string",

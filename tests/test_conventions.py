@@ -145,8 +145,6 @@ def test_idea_examples_validate() -> None:
         {k: v for k, v in idea.items() if k != "explains"},  # an explanation points at its observation
         {**idea, "purpose": "replication"},  # a replication names its paper and claim
         {**idea, "purpose": "replication", "replicates": [{"paper": "related-work.md#x"}]},  # ... and the claim
-        {**idea, "approach": []},  # at least one approach
-        {**idea, "approach": ["steering"]},  # from the fixed list
     ]
     for b in broken:
         with pytest.raises(jsonschema().ValidationError):
@@ -173,8 +171,8 @@ def test_experiment_example_validates() -> None:
     registered = {**data, "mode": "confirmatory", "prereg": ["prereg/2026-01-01-x.md"]}
     jsonschema().validate({**registered, "status": "running"}, schema("experiment-v1"))  # no verdict yet
     undecided = {**registered, "status": "done"}  # a finished confirmatory experiment records its verdict
-    legacy = {k: v for k, v in data.items() if k not in ("purpose", "approach")}
-    jsonschema().validate(legacy, schema("experiment-v1"))  # optional: files written before the fields stay valid
+    legacy = {k: v for k, v in data.items() if k != "purpose"}
+    jsonschema().validate(legacy, schema("experiment-v1"))  # optional: files written before the field stay valid
     unexplained = {**data, "purpose": "explanation"}  # an explanation points at its observation
     replicated = {**data, "purpose": "replication", "replicates": [{"paper": "related-work.md#x", "claim": "Table 1"}]}
     jsonschema().validate(replicated, schema("experiment-v1"))
