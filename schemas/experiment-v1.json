@@ -249,7 +249,7 @@
     "verdict": {
       "type": "array",
       "minItems": 1,
-      "description": "Confirmatory only: the outcome of each decision rule of the pre-registration, as registered. An exploratory experiment has no verdict (its evidence estimates, it does not decide).",
+      "description": "Confirmatory only, required once its status is done: the outcome of each decision rule of the pre-registration, as registered. An exploratory experiment has no verdict (its evidence estimates, it does not decide).",
       "items": {
         "type": "object",
         "required": [
@@ -290,8 +290,7 @@
       },
       "then": {
         "required": [
-          "prereg",
-          "verdict"
+          "prereg"
         ],
         "properties": {
           "prereg": {
@@ -321,6 +320,27 @@
             "minItems": 1
           }
         }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "mode": {
+            "const": "confirmatory"
+          },
+          "status": {
+            "const": "done"
+          }
+        },
+        "required": [
+          "mode",
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "verdict"
+        ]
       }
     }
   ],

@@ -165,6 +165,9 @@ def test_experiment_example_validates() -> None:
     bad_level["evidence"][0]["strength"] = {"m": "Strong"}  # levels are lowercase, from the fixed scale
     no_outcome = copy.deepcopy(data)
     del no_outcome["runs"][0]["check_passes"]  # a check without its outcome
-    for broken in (no_schema, unregistered, no_outcome, exploratory_verdict, bad_level):
+    registered = {**data, "mode": "confirmatory", "prereg": ["prereg/2026-01-01-x.md"]}
+    jsonschema().validate({**registered, "status": "running"}, schema("experiment-v1"))  # no verdict yet
+    undecided = {**registered, "status": "done"}  # a finished confirmatory experiment records its verdict
+    for broken in (no_schema, unregistered, no_outcome, exploratory_verdict, bad_level, undecided):
         with pytest.raises(jsonschema().ValidationError):
             jsonschema().validate(broken, schema("experiment-v1"))
