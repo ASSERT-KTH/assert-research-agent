@@ -117,6 +117,7 @@ order = ["readout-probe"]   # the next idea first
 
 - Every experiment, confirmatory or exploratory, has a directory with an `experiment.toml` ([`experiment-v1`](schemas/experiment-v1.json)), the single source of its metadata: question, mode, status, dates, pre-registrations, models, scripts, and runs. Its README and any summary table listing experiments are generated from it, never edited by hand. *Prevents: an experiment that only re-ran other scripts with new flags, and so has no visible code or command.*
 - A run records the code it ran, the exact command (or `command not recorded`), the launch script, the results it wrote, and its instrument check with the check's outcome on the committed results. Every results entry belongs to exactly one run. *Prevents: results whose producing command is known only to a shell history on a remote machine.*
+- What an experiment found is its `evidence`: one entry per claim, each with a strength **per model** (`strong`: present, and the checks and controls pass on that model; `moderate`: present, but a check or control fails on that model, or only in part of the conditions; `weak`: a trace only; `none`: tested and absent; a model not named was not tested for the claim), the numbers and cut that set each level (`basis`), and its findings section. Evidence is not a verdict: an exploratory experiment has evidence and no `verdict`; a confirmatory one also has a `verdict`, the outcome of each decision rule of its pre-registration (GO, STOP, DISASTER). *Prevents: an effect seen on one model reported as a property of all, and an exploratory strength read as a confirmatory decision.*
 - A check passes iff `bash -e -c CHECK` exits 0, so a failure inside a loop fails the check, and `check_passes` is re-verified by running it. *Prevents: a loop of checks whose exit status is its last iteration's, recorded as passing.*
 - Launch scripts are committed in the experiment directory before they run on a remote host. *Prevents: the provenance of a result living only on the machine that computed it.*
 
@@ -130,15 +131,18 @@ status = "done"
 started = 2026-10-08
 table = "interventions"
 
-[[verdict]]
-strength = "Moderate"
-qualifier = "4 models; the repaired readout passes its check on all four"
-summary = "the failure came from the prompt, not the model"
-findings = "../../findings-type-stability.md#exp06"
+models = ["Qwen/Qwen2.5-Coder-7B-Instruct", "poolside/Laguna-XS-2.1"]
+
+[[evidence]]
+claim = "one dominant head carries the type for method completion"
+basis = "the top head alone restores: 7B 0.20, Laguna 0.05; threshold: >= 0.15 alone"
+findings = "../../findings-type-circuit.md#takeaways"
+strength = { "Qwen/Qwen2.5-Coder-7B-Instruct" = "strong", "poolside/Laguna-XS-2.1" = "none" }
 
 [[runs]]
-name = "method_assign_30b"
+name = "method_assign"
 host = "gpu1"
+models = ["Qwen/Qwen2.5-Coder-7B-Instruct", "poolside/Laguna-XS-2.1"]
 code = ["../exp02_type_binding/patch.py"]
 command = "python patch.py RUN30/programs.jsonl RUN30 out --readout method_assign"
 launch_scripts = ["run.sh"]

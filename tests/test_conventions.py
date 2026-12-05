@@ -159,9 +159,12 @@ def test_experiment_example_validates() -> None:
     data["started"] = data["started"].isoformat()  # TOML dates are validated as ISO strings
     jsonschema().validate(data, schema("experiment-v1"))
     no_schema = {k: v for k, v in data.items() if k != "schema"}
-    unregistered = {**data, "mode": "confirmatory"}  # confirmatory needs prereg
+    unregistered = {**data, "mode": "confirmatory"}  # confirmatory needs prereg and verdict
+    exploratory_verdict = {**data, "verdict": [{"name": "H1", "decision": "GO"}]}  # evidence is not a verdict
+    bad_level = copy.deepcopy(data)
+    bad_level["evidence"][0]["strength"] = {"m": "Strong"}  # levels are lowercase, from the fixed scale
     no_outcome = copy.deepcopy(data)
     del no_outcome["runs"][0]["check_passes"]  # a check without its outcome
-    for broken in (no_schema, unregistered, no_outcome):
+    for broken in (no_schema, unregistered, no_outcome, exploratory_verdict, bad_level):
         with pytest.raises(jsonschema().ValidationError):
             jsonschema().validate(broken, schema("experiment-v1"))
