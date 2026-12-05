@@ -148,3 +148,26 @@ def test_idea_examples_validate() -> None:
             jsonschema().validate(b, schema("idea-v1"))
     with pytest.raises(jsonschema().ValidationError):  # an id is queued once
         jsonschema().validate({**queue, "order": [idea["id"], idea["id"]]}, schema("idea-queue-v1"))
+
+
+def test_experiment_example_validates() -> None:
+    import copy
+
+    block = re.search(r'```toml\n(schema = "[^"]*experiment-v1.json"\n.*?)```', CONVENTIONS, re.DOTALL)
+    assert block, "CONVENTIONS.md must show an experiment.toml example"
+    data = tomllib.loads(block.group(1))
+    data["started"] = data["started"].isoformat()  # TOML dates are validated as ISO strings
+    jsonschema().validate(data, schema("experiment-v1"))
+    no_schema = {k: v for k, v in data.items() if k != "schema"}
+    unregistered = {**data, "mode": "confirmatory"}  # confirmatory needs prereg and verdict
+    exploratory_verdict = {**data, "verdict": [{"name": "H1", "decision": "GO"}]}  # evidence is not a verdict
+    bad_level = copy.deepcopy(data)
+    bad_level["evidence"][0]["strength"] = {"m": "Strong"}  # levels are lowercase, from the fixed scale
+    no_outcome = copy.deepcopy(data)
+    del no_outcome["runs"][0]["check_passes"]  # a check without its outcome
+    registered = {**data, "mode": "confirmatory", "prereg": ["prereg/2026-01-01-x.md"]}
+    jsonschema().validate({**registered, "status": "running"}, schema("experiment-v1"))  # no verdict yet
+    undecided = {**registered, "status": "done"}  # a finished confirmatory experiment records its verdict
+    for broken in (no_schema, unregistered, no_outcome, exploratory_verdict, bad_level, undecided):
+        with pytest.raises(jsonschema().ValidationError):
+            jsonschema().validate(broken, schema("experiment-v1"))
