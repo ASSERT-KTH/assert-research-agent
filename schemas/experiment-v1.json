@@ -81,22 +81,6 @@
       },
       "description": "Purpose replication: the published claims re-run, one entry per paper and claim."
     },
-    "approach": {
-      "type": "array",
-      "minItems": 1,
-      "uniqueItems": true,
-      "items": {
-        "enum": [
-          "probing",
-          "causal",
-          "weight-reading",
-          "weight-editing",
-          "intervention",
-          "behavioural"
-        ]
-      },
-      "description": "How the model is examined, one or more. probing: a trained read-out of activations; causal: activation patching or ablation; weight-reading: the weights read directly (e.g. OV/QK circuits through the vocabulary); weight-editing: weights changed by hand, not by training (weight-space programming); intervention: steering or fine-tuning to change behaviour; behavioural: the model's outputs only."
-    },
     "question_link": {
       "type": "string",
       "minLength": 1,
