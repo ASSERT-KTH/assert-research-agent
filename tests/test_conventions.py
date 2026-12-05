@@ -126,3 +126,25 @@ def test_prereg_schema_and_hook_agree_on_m_without_correction() -> None:
     fm["correction"] = "none"
     with pytest.raises(jsonschema().ValidationError):
         jsonschema().validate(fm, schema("prereg-v1"))
+
+
+def test_idea_examples_validate() -> None:
+    blocks = re.findall(r'```toml\n(schema = "[^"]*/schemas/(idea(?:-queue)?-v1)\.json"\n.*?)```', CONVENTIONS, re.DOTALL)
+    found = {name: tomllib.loads(text) for text, name in blocks}
+    assert set(found) == {"idea-v1", "idea-queue-v1"}, "CONVENTIONS.md must show an idea and a queue example"
+    idea, queue = found["idea-v1"], found["idea-queue-v1"]
+    jsonschema().validate(idea, schema("idea-v1"))
+    jsonschema().validate(queue, schema("idea-queue-v1"))
+    assert idea["id"] in queue["order"]
+    broken = [
+        {**idea, "status": "done"},  # done needs answered_by
+        {**idea, "status": "started"},  # started needs its experiment
+        {**idea, "status": "dropped"},  # dropped needs a reason
+        {**idea, "rank": 1},  # priority is the queue's order, not a field
+        {k: v for k, v in idea.items() if k != "origin"},
+    ]
+    for b in broken:
+        with pytest.raises(jsonschema().ValidationError):
+            jsonschema().validate(b, schema("idea-v1"))
+    with pytest.raises(jsonschema().ValidationError):  # an id is queued once
+        jsonschema().validate({**queue, "order": [idea["id"], idea["id"]]}, schema("idea-queue-v1"))

@@ -92,6 +92,27 @@ data_seen = ["data/train.csv"]   # every path looked at, kept current
 - Every entry of the report says `CONFIRMATORY` or `EXPLORATORY` (`hook:check_report`). A confirmatory entry carries its pre-registration and verdict; an exploratory one its log, fork count and effect sizes, and no verdict. *Prevents: an exploratory p-value reported under a confirmatory verdict.*
 - A number of the paper traced to exploratory results says "exploratory" in its paragraph (`numbers/exploratory-unlabelled`). *Prevents: a reader taking a forked p-value at face value.*
 
+### Ideas (what to do next)
+
+- A candidate next experiment is an idea: one file `ideas/<id>.toml` ([idea-v1](schemas/idea-v1.json)), never a "Tasks" or "Future work" list in a report. It says what to do and what it would tell (`question`), where it comes from (`origin`) and its `status`: `open`, `started` (by an `experiment`), `done` (`answered_by` a report section) or `dropped` (with a `reason`). *Prevents: follow-ups scattered across reports, that nobody can rank, and ideas silently forgotten or done twice.*
+- Priority is position, not a field: `ideas/queue.toml` ([idea-queue-v1](schemas/idea-queue-v1.json)) lists every open idea exactly once, the next one first, and only open ideas. Reprioritising edits one list. *Prevents: rank fields that drift, tie, and need renumbering.*
+- An idea is not a plan (how to do it) nor a pre-registration (what it must show): taking it up starts with those. *Prevents: a wish list read as a commitment.*
+
+```toml
+schema = "https://github.com/ASSERT-KTH/assert-research-agent/blob/main/schemas/idea-v1.json"
+id = "readout-probe"
+title = "Probe values at the readout position instead of the use site"
+question = "Probe at the readout position instead of the use site. Predict the curve from the patching plot, then measure it."
+status = "open"
+added = "2026-12-05"
+origin = ["findings-execution-state.md", "exp09"]
+```
+
+```toml
+schema = "https://github.com/ASSERT-KTH/assert-research-agent/blob/main/schemas/idea-queue-v1.json"
+order = ["readout-probe"]   # the next idea first
+```
+
 ## Numbers
 
 - Every number printed in the paper is a results value, a declared derivation of results values, or an allow-list entry with a reason (`numbers/untraced`). *Prevents: an untraced number, such as a breakdown found in no results file, and different when recomputed.*
