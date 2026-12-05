@@ -85,6 +85,14 @@ def test_confirmatory_allowed_with_matching_committed_prereg(repo: Path) -> None
     assert gate(repo, "python experiments/run.py --seed 1") == {}
 
 
+def test_confirmatory_allowed_from_a_subdirectory(repo: Path) -> None:
+    """The session's cwd may be below the repository root: the prereg is still found."""
+    prereg(repo, "a.md", valid("experiments/run.py"))
+    (repo / "sub").mkdir()
+    out = run_hook("gate_run.py", {"cwd": str(repo / "sub"), "tool_input": {"command": "python experiments/run.py"}})
+    assert out == {}
+
+
 @pytest.mark.parametrize(
     "text, problem",
     [

@@ -54,6 +54,7 @@ def committed_preregs_naming(cwd: str, s: Study, ref: str) -> list[str]:
 
 
 def confirmatory_reason(cwd: str, s: Study, cmd: str, run: str) -> str | None:
+    cwd = str(repo_root(cwd))  # the study's paths are repo-relative, git pathspecs are cwd-relative
     dirty = {p for p in changed_paths(cwd) if p.startswith(s.prereg + "/")}
     refs = sorted(set(s.experiment_pattern.findall(run)))
     if not refs:
