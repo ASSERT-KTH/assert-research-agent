@@ -117,6 +117,16 @@
           "description": "Model repository: snapshot revision."
         }
       }
+    },
+    "decisions": {
+      "type": "object",
+      "additionalProperties": {
+        "enum": [
+          "confirmatory",
+          "exploratory"
+        ]
+      },
+      "description": "With mode confirmatory and a registration that names its decisions: the mode of each, exploratory for those a scoped amendment after data affected."
     }
   },
   "required": [

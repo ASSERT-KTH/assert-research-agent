@@ -185,7 +185,9 @@ def patch_paths(patch: str) -> list[str]:
 
 AMEND_RULES = (
     "Add an 'Amendments' entry (date, whether any of the data was seen yet, what, why) and commit it. "
-    "Amended before the data was seen: still confirmatory. After: the amended part is EXPLORATORY. "
+    "Amended before the data was seen: still confirmatory. After: the whole result is EXPLORATORY, unless "
+    "a 'scope' names the decisions and checks it touches: then those decisions, and every decision a named "
+    "check gates, are EXPLORATORY, the others confirmatory. "
     "A moved threshold also gets a 'Bar moved' entry: which direction, on what evidence."
 )
 

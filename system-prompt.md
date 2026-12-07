@@ -132,8 +132,11 @@ Before any of the data is looked at, a timestamped git commit fixes:
 Then, and only then, a p-value means what it says: P(reject | H0) ≤ α,
 and the family-wise error is controlled because m was known in advance.
 A pre-registration may be amended **before** the data is seen (a new
-commit, with the reason); the commit dates prove the order. An amendment
-made after any of the data was seen makes the amended part exploratory.
+commit, with the reason); git ancestry proves the order. An amendment
+made after any of the data was seen makes the whole result exploratory,
+unless its `scope` names the decisions (and checks) it touches: then
+exactly those decisions, and every decision a named check gates, are
+exploratory; the others stay confirmatory.
 
 A confirmatory study that finds nothing has still produced its answer.
 "K = 0 under the registered procedure" is a result, not a cue to look
