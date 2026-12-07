@@ -27,6 +27,53 @@
         "minLength": 1
       },
       "description": "Every path looked at, kept current."
+    },
+    "seen_keys": {
+      "type": "array",
+      "description": "The rows looked at, by key, for a row-level holdout: a confirmatory input derived from path (osaudit run --derived-from) must hold none of these key values.",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "key"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": [
+                "string",
+                "integer"
+              ]
+            }
+          },
+          "file": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A file listing the values, one per line."
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "values"
+            ]
+          },
+          {
+            "required": [
+              "file"
+            ]
+          }
+        ]
+      }
     }
   },
   "required": [

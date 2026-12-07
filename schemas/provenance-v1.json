@@ -42,6 +42,24 @@
             "type": "string",
             "minLength": 1,
             "description": "For an input outside the repository (osaudit run --external): where to get it, a URL or a description. Its path is then absolute."
+          },
+          "derived_from": {
+            "type": "object",
+            "required": [
+              "path",
+              "key"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "key": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "description": "The input holds rows of this (seen) source, identified by key (osaudit run --derived-from)."
           }
         }
       },
