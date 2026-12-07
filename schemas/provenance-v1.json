@@ -37,6 +37,11 @@
           "sha256": {
             "type": "string",
             "pattern": "^[0-9a-f]{64}$"
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "description": "For an input outside the repository (osaudit run --external): where to get it, a URL or a description. Its path is then absolute."
           }
         }
       }
