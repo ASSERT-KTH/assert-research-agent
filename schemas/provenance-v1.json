@@ -73,6 +73,25 @@
       "type": "string",
       "minLength": 1,
       "description": "Why the run reads no input (osaudit run --no-input): the stimuli live in the code. Only with an empty inputs."
+    },
+    "verified": {
+      "type": "array",
+      "description": "Later commits at which osaudit run --verify reran the recorded command on the recorded inputs at the recorded time anchor and got the same results; results/stale measures from the last one.",
+      "items": {
+        "type": "object",
+        "required": [
+          "commit"
+        ],
+        "properties": {
+          "commit": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "osaudit": {
+            "type": "string"
+          }
+        }
+      }
     }
   },
   "required": [
