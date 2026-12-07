@@ -35,12 +35,21 @@ is seen. Anything else is exploratory (use the `explore` skill).
 6. Put the verdict in the tool: the script that produces the number also
    prints `CONFIRMATORY` and `GO` / `STOP` / `DISASTER` / `UNJUDGED` from
    these thresholds.
-7. `git add prereg/… && git commit -m "prereg: <slug>"`. The run gate hook
+7. **Dry-run it against the exact run** before committing, so a mismatch
+   costs an edit, not an amendment (nothing runs; the data need not exist):
+
+   ```sh
+   osaudit run --prereg prereg/<file>.md --dry-run --input data/test \
+     -o results/<name>.json -- python experiments/<name>.py data/test
+   ```
+
+   Silent when the run would be accepted; otherwise one refusal per line.
+8. `git add prereg/… && git commit -m "prereg: <slug>"`. The run gate hook
    refuses to run `experiments/<name>` (a script, or a directory of them)
    until a committed pre-registration lists that exact path in
-   `experiments` and its front matter is valid. The commit date proves the
-   bar came before the data.
-8. **Run through osaudit**, so the result records its mode and
+   `experiments` and its front matter is valid. The commit's place in the
+   history of the run (git ancestry) proves the bar came before the data.
+9. **Run through osaudit**, so the result records its mode and
    registration (required by the gate when `osaudit.toml` exists):
 
    ```sh
