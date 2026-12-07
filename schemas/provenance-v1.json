@@ -89,7 +89,32 @@
           },
           "osaudit": {
             "type": "string"
+          },
+          "environment": {
+            "$ref": "#/properties/environment"
           }
+        }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "description": "What ran where the local command cannot see (a remote host), printed by the instrument as a top-level environment object and moved here by osaudit run. python, packages and models are compared by results/env-drift; other keys are recorded only.",
+      "properties": {
+        "python": {
+          "type": "string"
+        },
+        "packages": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "models": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Model repository: snapshot revision."
         }
       }
     }
