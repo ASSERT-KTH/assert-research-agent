@@ -22,7 +22,7 @@
     },
     "inputs": {
       "type": "array",
-      "minItems": 1,
+      "minItems": 0,
       "items": {
         "type": "object",
         "required": [
@@ -44,7 +44,8 @@
             "description": "For an input outside the repository (osaudit run --external): where to get it, a URL or a description. Its path is then absolute."
           }
         }
-      }
+      },
+      "description": "Every input with its sha256; empty only with no_input."
     },
     "commit": {
       "type": "string",
@@ -67,6 +68,11 @@
     },
     "osaudit": {
       "type": "string"
+    },
+    "no_input": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Why the run reads no input (osaudit run --no-input): the stimuli live in the code. Only with an empty inputs."
     }
   },
   "required": [
@@ -83,5 +89,24 @@
     "mode": [
       "study"
     ]
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "inputs": {
+            "maxItems": 0
+          }
+        },
+        "required": [
+          "inputs"
+        ]
+      },
+      "then": {
+        "required": [
+          "no_input"
+        ]
+      }
+    }
+  ]
 }
