@@ -5,7 +5,9 @@ Moving a bar after results exist is how a dead hypothesis stays alive.
 Claude Code (Edit/Write/MultiEdit, tool_input.file_path) gets "ask": the
 human approves in the harness. Codex (apply_patch, paths inside the patch
 in tool_input.command) cannot ask yet, so the edit is denied and the
-operator makes it. Shell writes are refused by gate_run.
+operator makes it. Shell writes are refused by gate_run. A path is judged in
+the work tree that holds it, so a linked worktree's pre-registrations are
+guarded from a session in the main checkout.
 """
 
 from __future__ import annotations

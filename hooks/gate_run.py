@@ -8,6 +8,11 @@ A run is a command that executes a script: through an interpreter or runner
 (python, bash, uv run, osaudit run, sbatch, ...) or by its path. Reading code
 (cat, grep, git log) never is.
 
+Each part of a command is judged in the git work tree where it runs: after `cd DIR` (or
+`pushd DIR`) in the command, in DIR's tree; a script named by a path into another work tree,
+in that tree. A linked worktree's committed pre-registrations license its runs: what makes a
+run confirmatory is that its registration is committed before the data, not the branch.
+
 - Confirmatory run: a run matching the run pattern (default: a path under
   experiments/). Each experiment it invokes (experiments/<name>) must be
   named by a pre-registration committed in the prereg directory, with no
@@ -36,12 +41,12 @@ from _common import (
     changed_paths,
     committed_preregs,
     emit,
-    executed,
     git,
     log_problems,
     prereg_problems,
     read_event,
     repo_root,
+    runs,
     shell_write_targets,
     study,
 )
@@ -91,13 +96,35 @@ def confirmatory_reason(cwd: str, s: Study, cmd: str, run: str) -> str | None:
     return None
 
 
+def run_reason(tree: str, cmd: str, run: str) -> str | None:
+    """Why the runs `run` of `cmd`, in the work tree `tree`, must not happen."""
+    s = study(tree)
+    if s.audit_problem and (s.run_pattern.search(run) or s.explore_pattern.search(run)):
+        return f"{s.audit_problem} (CONVENTIONS.md, Repository). Fix it before any run."
+    if s.run_pattern.search(run):
+        return confirmatory_reason(tree, s, cmd, run)
+    if s.explore_pattern.search(run):
+        logs = sorted((repo_root(tree) / s.explore).glob("*.md"))
+        if not logs:
+            return (
+                f"Exploratory run without a fork log. Use the explore skill: open {s.explore}/<date>-<slug>.md, "
+                "reserve the holdout, then log every data-dependent choice as you make it."
+            )
+        if all(log_problems(p.read_text(encoding="utf-8")) for p in logs):
+            problems = "; ".join(log_problems(logs[0].read_text(encoding="utf-8")))
+            return (
+                f"No valid exploration log in {s.explore}/ ({logs[0].name}: {problems}). "
+                "See the explore skill (TOML front matter with schema, mode, holdout, data_seen)."
+            )
+    return None
+
+
 event = read_event()
 cmd = (event.get("tool_input") or {}).get("command", "")
 cwd = event.get("cwd") or "."
-s = study(cwd)
-run = executed(cmd)  # only what executes a script is a run; reading code is not
 
-written = sorted({p for t in shell_write_targets(cmd) for p in committed_preregs(cwd, t)})
+# Each part of the command is judged where it runs: after `cd ../wt`, in that worktree.
+written = sorted({p for here, t in shell_write_targets(cmd, cwd) for p in committed_preregs(here, t)})
 
 reason = None
 if written:
@@ -105,23 +132,9 @@ if written:
         f"{', '.join(written)}: committed pre-registration, written from the shell. Refused on every harness: "
         f"stop and ask the operator to make or approve the edit. {AMEND_RULES}"
     )
-elif s.audit_problem and (s.run_pattern.search(run) or s.explore_pattern.search(run)):
-    reason = f"{s.audit_problem} (CONVENTIONS.md, Repository). Fix it before any run."
-elif s.run_pattern.search(run):
-    reason = confirmatory_reason(cwd, s, cmd, run)
-elif s.explore_pattern.search(run):
-    logs = sorted((repo_root(cwd) / s.explore).glob("*.md"))
-    if not logs:
-        reason = (
-            f"Exploratory run without a fork log. Use the explore skill: open {s.explore}/<date>-<slug>.md, "
-            "reserve the holdout, then log every data-dependent choice as you make it."
-        )
-    elif all(log_problems(p.read_text(encoding="utf-8")) for p in logs):
-        problems = "; ".join(log_problems(logs[0].read_text(encoding="utf-8")))
-        reason = (
-            f"No valid exploration log in {s.explore}/ ({logs[0].name}: {problems}). "
-            "See the explore skill (TOML front matter with schema, mode, holdout, data_seen)."
-        )
+else:
+    # only what executes a script is a run; reading code is not
+    reason = next((r for tree, run in runs(cmd, cwd) if (r := run_reason(tree, cmd, run))), None)
 
 if reason:
     emit({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason}})

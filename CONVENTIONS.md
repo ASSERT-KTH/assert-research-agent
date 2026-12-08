@@ -36,7 +36,7 @@ Every result is **confirmatory** or **exploratory**. The difference is whether t
 
 ### Pre-registration (confirmatory)
 
-- A confirmatory run is a run of `experiments/<name>` (a script, or a directory of them) under a pre-registration `prereg/<yyyy-mm-dd>-<slug>.md` that names it, committed before the run with no uncommitted change (`hook:gate_run`, `study/not-preregistered`). *Prevents: a bar written after the result, and a registration for one experiment used to license another.*
+- A confirmatory run is a run of `experiments/<name>` (a script, or a directory of them) under a pre-registration `prereg/<yyyy-mm-dd>-<slug>.md` that names it, committed before the run with no uncommitted change, in the git work tree that runs it: a linked worktree's branch registers for the runs made in that worktree (`hook:gate_run`, `study/not-preregistered`). *Prevents: a bar written after the result, and a registration for one experiment used to license another.*
 - A pre-registration is not a plan, and is never named `plan*`. Plans are working scratch, edited during execution and often not committed; predictions kept only in a plan have no verifiable date. *Prevents: "pre-registered" claims that rest on a gitignored file last touched seconds before the results were committed.*
 - A pre-registration is Markdown that starts with TOML front matter between `+++` lines. Every field below is mandatory, except `amendments` (`hook:gate_run`, `study/not-preregistered`). *Prevents: a registration no tool can read, so its α, its m and its data are whatever someone later says they were.*
 

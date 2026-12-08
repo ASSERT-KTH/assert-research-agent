@@ -413,3 +413,50 @@ def test_reading_experiment_code_is_not_a_run(repo: Path, cmd: str) -> None:
 ])
 def test_executing_experiment_code_is_a_run(repo: Path, cmd: str) -> None:
     assert denied(gate(repo, cmd))
+
+
+@pytest.fixture
+def worktree(repo: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A linked worktree whose branch commits a pre-registration the main checkout lacks."""
+    wt = tmp_path_factory.mktemp("trees") / "wt"
+    git(repo, "worktree", "add", "-q", str(wt), "-b", "feat")
+    prereg(wt, "a.md", valid("experiments/run.py"))
+    (wt / "experiments").mkdir()
+    (wt / "experiments" / "run.py").write_text("print(1)\n")
+    commit_all(wt, "experiment")
+    return wt
+
+
+@pytest.mark.parametrize("cmd", [
+    "cd {wt} && python experiments/run.py",
+    "cd {wt}; python experiments/run.py --seed 1",
+    "pushd {wt} && python experiments/run.py",
+    "python {wt}/experiments/run.py",
+])
+def test_worktree_prereg_licenses_runs_entering_it(repo: Path, worktree: Path, cmd: str) -> None:
+    """The session sits in the main checkout; the command runs in the worktree (issue #9)."""
+    assert gate(repo, cmd.format(wt=worktree)) == {}
+
+
+def test_worktree_prereg_does_not_license_main_checkout(repo: Path, worktree: Path) -> None:
+    (repo / "experiments").mkdir()
+    (repo / "experiments" / "run.py").write_text("print(1)\n")
+    assert denied(gate(repo, "python experiments/run.py"))  # known-positive: main has no prereg
+    assert denied(gate(worktree, f"cd {repo} && python experiments/run.py"))
+
+
+def test_worktree_prereg_must_be_committed_there(repo: Path, worktree: Path) -> None:
+    (worktree / "prereg" / "a.md").write_text(valid("experiments/run.py") + "edit\n")
+    out = gate(repo, f"cd {worktree} && python experiments/run.py")
+    assert denied(out) and "uncommitted edits" in out["hookSpecificOutput"]["permissionDecisionReason"]
+
+
+def test_shell_write_to_worktree_prereg_denied(repo: Path, worktree: Path) -> None:
+    out = gate(repo, f"cd {worktree} && sed -i s/h0/h1/ prereg/a.md")
+    assert denied(out) and "from the shell" in out["hookSpecificOutput"]["permissionDecisionReason"]
+
+
+def test_guard_asks_on_worktree_prereg_from_main_checkout(repo: Path, worktree: Path) -> None:
+    target = str(worktree / "prereg" / "a.md")
+    assert decision(guard(repo, {"tool_name": "Edit", "tool_input": {"file_path": target}})) == "ask"
+    assert decision(guard(repo, apply_patch(f"Update File: {target}"))) == "deny"

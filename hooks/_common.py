@@ -193,12 +193,15 @@ AMEND_RULES = (
 
 
 def committed_preregs(cwd: str, target: str) -> list[str]:
-    """Committed pre-registrations (repo-relative) that target, a path or glob relative to cwd, designates."""
-    top = git(cwd, "rev-parse", "--show-toplevel").strip()
+    """Committed pre-registrations (repo-relative) that target, a path or glob relative to cwd, designates,
+    in the work tree that holds target (a linked worktree's, when target is in one), not cwd's."""
+    path = Path(cwd).resolve() / os.path.expanduser(target)
+    path = Path(os.path.normpath(path)) if any(c in target for c in "*?[") else path.resolve()
+    near = next((d for d in path.parents if d.is_dir()), Path(cwd))
+    top = git(str(near), "rev-parse", "--show-toplevel").strip()
     if not top:
         return []
-    path = Path(cwd).resolve() / target
-    path = Path(os.path.normpath(path)) if any(c in target for c in "*?[") else path.resolve()
+    cwd = top
     try:
         rel = path.relative_to(Path(top).resolve()).as_posix()
     except ValueError:
@@ -225,54 +228,89 @@ RUNNERS = {"bash", "sh", "zsh", "uv", "uvx", "osaudit", "poetry", "pipenv", "con
            "node", "Rscript", "julia"}
 
 
+def _tokens(cmd: str) -> list[str]:
+    try:
+        lexer = shlex.shlex(cmd, posix=True, punctuation_chars=True)
+        lexer.whitespace_split = True
+        return list(lexer)
+    except ValueError:
+        return cmd.split()
+
+
+def _command_words(words: list[str]) -> list[str]:
+    """The words of a simple command without its leading assignments and sudo/env/command."""
+    while words and (("=" in words[0] and not words[0].startswith("-")) or words[0] in {"sudo", "env", "command"}):
+        words = words[1:]
+    return words
+
+
+def segments(cmd: str, cwd: str = ".") -> list[tuple[str, list[str], list[str]]]:
+    """The simple commands of a shell command, best effort: (directory it runs in, words without
+    redirections, redirection targets). `cd DIR` and `pushd DIR` move the directory of the commands
+    after them, so `cd ../wt && python experiments/x.py` runs in ../wt, not in cwd."""
+    tokens = _tokens(cmd)
+    here = cwd
+    out: list[tuple[str, list[str], list[str]]] = []
+    words: list[str] = []
+    redirects: list[str] = []
+    for i, tok in enumerate([*tokens, ";"]):
+        if tok in _SEPARATORS:
+            w = _command_words(words)
+            if w and w[0] in ("cd", "pushd"):
+                arg = next((a for a in w[1:] if not a.startswith("-")), "~")
+                here = os.path.normpath(os.path.join(here, os.path.expanduser(arg)))
+            elif w or redirects:
+                out.append((here, w, redirects))
+            words, redirects = [], []
+        elif tok in _REDIRECTS and i + 1 < len(tokens):
+            redirects.append(tokens[i + 1])
+        elif not (i > 0 and tokens[i - 1] in _REDIRECTS):
+            words.append(tok)
+    return out
+
+
+def _is_run(words: list[str]) -> bool:
+    prog = os.path.basename(words[0]) if words else ""
+    return bool(words) and bool(re.fullmatch(r"(python|pypy)[\d.]*", prog) or prog in RUNNERS or "/" in words[0])
+
+
 def executed(cmd: str) -> str:
     """The segments of a shell command that execute a script, joined: those run by an interpreter or
     runner (python, bash, uv run, osaudit run, ...) and those invoking a script by its path."""
-    try:
-        lexer = shlex.shlex(cmd, posix=True, punctuation_chars=True)
-        lexer.whitespace_split = True
-        tokens = list(lexer)
-    except ValueError:
-        tokens = cmd.split()
-    out, segment = [], []
-    for tok in [*tokens, ";"]:
-        if tok in _SEPARATORS:
-            words = segment
-            while words and (("=" in words[0] and not words[0].startswith("-")) or words[0] in {"sudo", "env", "command"}):
-                words = words[1:]
-            prog = os.path.basename(words[0]) if words else ""
-            if words and (re.fullmatch(r"(python|pypy)[\d.]*", prog) or prog in RUNNERS or "/" in words[0]):
-                out.append(" ".join(words))
-            segment = []
-        else:
-            segment.append(tok)
-    return "\n".join(out)
+    return "\n".join(" ".join(w) for _, w, _ in segments(cmd) if _is_run(w))
 
 
-def shell_write_targets(cmd: str) -> list[str]:
-    """Paths a shell command writes, best effort: redirections, tee, in-place editors, mv/cp/rm, git rm/mv/checkout."""
-    try:
-        lexer = shlex.shlex(cmd, posix=True, punctuation_chars=True)
-        lexer.whitespace_split = True
-        tokens = list(lexer)
-    except ValueError:
-        tokens = cmd.split()
-    targets: list[str] = []
-    segment: list[str] = []
-    for i, tok in enumerate([*tokens, ";"]):
-        if tok in _SEPARATORS:
-            targets += _segment_writes(segment)
-            segment = []
-        elif tok in _REDIRECTS and i + 1 < len(tokens):
-            targets.append(tokens[i + 1])
-        elif not (i > 0 and tokens[i - 1] in _REDIRECTS):
-            segment.append(tok)
-    return targets
+def _tree_of(here: str, words: list[str]) -> str:
+    """The work tree a run belongs to: that of a script it names by a path into another git work
+    tree (python /path/to/worktree/experiments/x.py), else that of the directory it runs in."""
+    top = repo_root(here)
+    for w in words[1:] if words else []:
+        p = Path(here) / os.path.expanduser(w)
+        if not w.startswith("-") and "/" in w and p.is_file():
+            other = repo_root(str(p.resolve().parent))
+            if other.resolve() != top.resolve():
+                return str(other)
+    return str(top)
+
+
+def runs(cmd: str, cwd: str) -> list[tuple[str, str]]:
+    """(work tree, its runs joined) for every work tree the command runs a script in: the gate
+    reads the pre-registrations of the tree that runs the command, a linked worktree included."""
+    out: dict[str, list[str]] = {}
+    for here, w, _ in segments(cmd, cwd):
+        if _is_run(w):
+            out.setdefault(_tree_of(here, w), []).append(" ".join(w))
+    return [(tree, "\n".join(r)) for tree, r in out.items()]
+
+
+def shell_write_targets(cmd: str, cwd: str = ".") -> list[tuple[str, str]]:
+    """(directory, path) for every path a shell command writes, best effort: redirections, tee,
+    in-place editors, mv/cp/rm, git rm/mv/checkout; the path is relative to its directory."""
+    return [(here, t) for here, w, redirects in segments(cmd, cwd) for t in [*redirects, *_segment_writes(w)]]
 
 
 def _segment_writes(words: list[str]) -> list[str]:
-    while words and (("=" in words[0] and not words[0].startswith("-")) or words[0] in {"sudo", "env", "command"}):
-        words = words[1:]
+    words = _command_words(words)
     if not words:
         return []
     prog, args = os.path.basename(words[0]), words[1:]
