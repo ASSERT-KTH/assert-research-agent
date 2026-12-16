@@ -26,7 +26,7 @@ report = ["REPORT.md", "NOTES.md", "README.md"]   # the written record
 ```
 - The paper is LaTeX sources or a PDF. When both exist, the LaTeX sources are audited. *Prevents: auditing a stale PDF that no longer matches the sources.*
 - A Markdown document that states results (a findings file, a report) carries TOML front matter (`+++ ... +++`) with its structured data, starting with `schema = "https://github.com/ASSERT-KTH/assert-research-agent/blob/main/schemas/document-v1.json"`, and is declared in `[paper] md`; its numbers are then audited as a paper's. A Markdown file without front matter is not audited. *Prevents: results stated in Markdown, the usual form of a findings file, escaping the audit that a paper gets.*
-- Every structured data file names its schema in a mandatory `schema` key: the URL of a versioned JSON Schema in [`schemas/`](schemas/) of this repository (`https://github.com/ASSERT-KTH/assert-research-agent/blob/main/schemas/<name>-v<n>.json`). A missing or unknown URL is a defect (`schema/missing`, `schema/unknown`; refused by `hook:gate_run`). The schemas: [`audit-v1`](schemas/audit-v1.json) (`osaudit.toml`), [`prereg-v1`](schemas/prereg-v1.json) (pre-registration front matter), [`exploration-log-v1`](schemas/exploration-log-v1.json), [`document-v1`](schemas/document-v1.json) (front matter of an audited Markdown document), [`provenance-v1`](schemas/provenance-v1.json) (results provenance, written by `osaudit run`), [`experiment-v1`](schemas/experiment-v1.json) (`experiment.toml`, one per experiment). *Prevents: a data file whose format cannot be found, checked or evolved; whoever finds one is led back to these conventions.*
+- Every structured data file names its schema in a mandatory `schema` key: the URL of a versioned JSON Schema in [`schemas/`](schemas/) of this repository (`https://github.com/ASSERT-KTH/assert-research-agent/blob/main/schemas/<name>-v<n>.json`). A missing or unknown URL is a defect (`schema/missing`, `schema/unknown`; refused by `hook:gate_run`). The schemas: [`audit-v1`](schemas/audit-v1.json) (`osaudit.toml`), [`prereg-v1`](schemas/prereg-v1.json) (pre-registration front matter), [`exploration-log-v1`](schemas/exploration-log-v1.json), [`document-v1`](schemas/document-v1.json) (front matter of an audited Markdown document), [`provenance-v1`](schemas/provenance-v1.json) (results provenance, written by `osaudit run`), [`experiment-v1`](schemas/experiment-v1.json) (`experiment.toml`, one per experiment), [`autoresearch-v1`](schemas/autoresearch-v1.json) (`autoresearch.toml`, the walls of a search loop), [`ledger-v1`](schemas/ledger-v1.json) (`ar/ledger.toml`, every attempt of a search loop). *Prevents: a data file whose format cannot be found, checked or evolved; whoever finds one is led back to these conventions.*
 - Every machine-readable file of the audit (configuration, derivations, ledgers) is TOML. *Prevents: two parsers, two sets of quoting rules, two ways to be wrong.*
 - An entry of `osaudit.toml` that matches nothing in the paper is a defect, and is reported. *Prevents: allow-lists and derivations that outlive the text they justified.*
 
@@ -159,6 +159,68 @@ launch_scripts = ["run.sh"]
 results = ["../../results/exp06_method_assign_30b/"]
 check = "python check.py results/exp06_method_assign_30b"
 check_passes = true
+```
+
+### Autoresearch (a search loop)
+
+A search loop (an agent proposes a change, a run measures it, the change is kept if it is better) is an exploration with many forks. [autoresearch](https://github.com/ASSERT-KTH/autoresearch) (`ar`) runs one under these rules, as refusals in code.
+
+- The objective and the walls are `autoresearch.toml` ([autoresearch-v1](schemas/autoresearch-v1.json)): the metric and its direction, the only files an attempt may change (`surface.mutable`), the files frozen since the baseline, the run command, the budget, the data searched on (`data.explore`) and the data held out (`data.confirm`). *Prevents: a loop whose rules live in a prompt the agent may ignore.*
+- Every attempt, kept or not, is an `[[attempts]]` table of `ar/ledger.toml` ([ledger-v1](schemas/ledger-v1.json)), with its decision (`keep`, `discard`, `rejected`, `crash`, `timeout`) and reason; its commit stays reachable under `refs/ar/attempts/<n>`. The first is the baseline, whose noise over several seeds sets the keep threshold. *Prevents: an unknown number of forks behind the best result, and a "gain" that is seed noise.*
+- Every attempt runs through `osaudit run --explore` on `data.explore`, which the exploration log lists in `data_seen`, with `data.confirm` as its `holdout`. The search's best commit is a claim only through a pre-registration run once on `data.confirm` (`study/data-reused` refuses it if the search read that data). *Prevents: a validation-set maximum reported as a result.*
+
+```toml
+schema = "https://github.com/ASSERT-KTH/assert-research-agent/blob/main/schemas/autoresearch-v1.json"
+
+[objective]
+metric = "score"
+direction = "max"
+min_delta = 0.001
+
+[surface]
+mutable = ["train.py"]
+frozen = ["prepare.py", "experiments/eval.py", "data/*"]
+
+[run]
+command = ["python", "experiments/eval.py", "--seed", "{seed}", "{data}"]
+
+[budget]
+run_seconds = 120
+iterations = 20
+
+[data]
+explore = "data/val.jsonl"
+confirm = "data/test.jsonl"
+
+[agent]
+backend = "claude-code"
+```
+
+```toml
+schema = "https://github.com/ASSERT-KTH/assert-research-agent/blob/main/schemas/ledger-v1.json"
+
+[[attempts]]
+n = 0
+decision = "baseline"
+base = "0a08bddcc172ea4f0a290467a9486d5b1617bd07"
+commit = "0a08bddcc172ea4f0a290467a9486d5b1617bd07"
+results = "ar/attempts/0.json"
+metric = -0.1937
+noise_sd = 0.0052
+threshold = 0.0105
+reason = "noise floor over 5 seeds"
+at = "2026-12-16T20:10:07+00:00"
+
+[[attempts]]
+n = 1
+decision = "rejected"
+base = "ddc980d3b2f1c0e4a5b6c7d8e9f0a1b2c3d4e5f6"
+commit = "cacf55e5377e3c481ea7b726ae8fd3b065441971"
+backend = "claude-code"
+best = -0.1937
+threshold = 0.0105
+reason = "experiments/eval.py: not in surface.mutable (status M)"
+at = "2026-12-16T20:12:31+00:00"
 ```
 
 ## Numbers

@@ -180,3 +180,25 @@ def test_experiment_example_validates() -> None:
     for broken in (no_schema, unregistered, no_outcome, exploratory_verdict, bad_level, undecided, unexplained, unnamed):
         with pytest.raises(jsonschema().ValidationError):
             jsonschema().validate(broken, schema("experiment-v1"))
+
+
+def test_autoresearch_examples_validate() -> None:
+    blocks = re.findall(r'```toml\n(schema = "[^"]*/schemas/(autoresearch-v1|ledger-v1)\.json"\n.*?)```',
+                        CONVENTIONS, re.DOTALL)
+    found = {name: tomllib.loads(text) for text, name in blocks}
+    assert set(found) == {"autoresearch-v1", "ledger-v1"}, "CONVENTIONS.md must show both examples"
+    config, ledger = found["autoresearch-v1"], found["ledger-v1"]
+    jsonschema().validate(config, schema("autoresearch-v1"))
+    jsonschema().validate(ledger, schema("ledger-v1"))
+    assert ledger["attempts"][0]["decision"] == "baseline"
+    broken_config = [
+        {k: v for k, v in config.items() if k != "data"},  # no held-out data
+        {**config, "objective": {**config["objective"], "direction": "up"}},
+        {**config, "prompt": "be careful"},  # rules are fields, never prose
+    ]
+    for b in broken_config:
+        with pytest.raises(jsonschema().ValidationError):
+            jsonschema().validate(b, schema("autoresearch-v1"))
+    broken_attempt = {**ledger["attempts"][1], "decision": "maybe"}
+    with pytest.raises(jsonschema().ValidationError):
+        jsonschema().validate({**ledger, "attempts": [broken_attempt]}, schema("ledger-v1"))
