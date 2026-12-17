@@ -104,6 +104,7 @@ data_seen = ["data/train.csv"]   # every path looked at, kept current
 - A candidate next experiment is an idea: one file `ideas/<id>.toml` ([idea-v1](schemas/idea-v1.json)), never a "Tasks" or "Future work" list in a report. It says what to do and what it would tell (`question`), where it comes from (`origin`) and its `status`: `open`, `started` (by an `experiment`), `done` (`answered_by` a report section) or `dropped` (with a `reason`). *Prevents: follow-ups scattered across reports, that nobody can rank, and ideas silently forgotten or done twice.*
 - Priority is position, not a field: `ideas/queue.toml` ([idea-queue-v1](schemas/idea-queue-v1.json)) lists every open idea exactly once, the next one first, and only open ideas. Reprioritising edits one list. *Prevents: rank fields that drift, tie, and need renumbering.*
 - An idea is not a plan (how to do it) nor a pre-registration (what it must show): taking it up starts with those. *Prevents: a wish list read as a commitment.*
+- Novelty is checked before design, not at write-up: an idea of purpose `open-question`, `explanation` or `external-validity` states the `claim` it would make in one sentence, and is launched only once its `precheck` survives. The precheck records a live search (`engines`, `queries`), the closest open-access papers read in full, each with the full-text `url` read and verbatim `quotes` from it, and a verdict of one or two labels of the novelty scale, with its `known` and `ours` parts. A claim that does not survive (`known`, `known, new setting`, `new method, known result`) is dropped or rewritten as its delta, never launched. A verifier fetches each `url`, finds each quote, and records the texts' sha256 and the precheck's digest in `verified`. *Prevents: compute spent on a result a paper already reported, and "read in full" that nobody read.*
 
 ```toml
 schema = "https://github.com/ASSERT-KTH/assert-research-agent/blob/main/schemas/idea-v1.json"
@@ -115,6 +116,23 @@ explains = ["findings-execution-state.md#where-the-value-is-computed", "exp09"]
 status = "open"
 added = "2026-12-05"
 origin = ["findings-execution-state.md", "exp09"]
+claim = "In short integer programs, a linear probe at the readout position decodes the value at an earlier layer than at the use site."
+
+[precheck]
+date = "2026-12-06"
+by = "reader agent"
+engines = ["semantic-scholar", "web"]
+queries = ["probe readout position program execution value layer"]
+verdict = ["known effect, new control"]
+known = "Probes decode variable values from code models' hidden states (section 4)."
+ours = "The readout position as a control: where the value is first decodable, not whether."
+
+[[precheck.papers]]
+ref = "arXiv:0000.00000"
+url = "https://arxiv.org/html/0000.00000"
+read_on = "2026-12-06"
+location = "Section 4"
+quotes = ["The values of program variables can be linearly decoded from the hidden states."]
 ```
 
 ```toml

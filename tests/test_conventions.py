@@ -145,6 +145,10 @@ def test_idea_examples_validate() -> None:
         {k: v for k, v in idea.items() if k != "explains"},  # an explanation points at its observation
         {**idea, "purpose": "replication"},  # a replication names its paper and claim
         {**idea, "purpose": "replication", "replicates": [{"paper": "related-work.md#x"}]},  # ... and the claim
+        {k: v for k, v in idea.items() if k != "claim"},  # a precheck checks a claim
+        {**idea, "precheck": {**idea["precheck"], "papers": [{**idea["precheck"]["papers"][0], "quotes": []}]}},  # read means quoted
+        {**idea, "precheck": {**idea["precheck"], "papers": [{k: v for k, v in idea["precheck"]["papers"][0].items() if k != "url"}]}},  # the text read
+        {**idea, "precheck": {**idea["precheck"], "verdict": ["partly known"]}},  # not a label of the scale
     ]
     for b in broken:
         with pytest.raises(jsonschema().ValidationError):
