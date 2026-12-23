@@ -109,6 +109,43 @@
           "type": "boolean",
           "default": true,
           "description": "Run every evaluation under bubblewrap, on a copy of the tree without the held-out data of other rounds, the study and its repository out of sight (needs an instrument from ar 0.2.4 or later)."
+        },
+        "sandbox_share": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "net",
+              "dbus"
+            ]
+          },
+          "description": "What a sandboxed run keeps, everything else being cut: `net` (the network), `dbus` (the D-Bus session bus, hence the keyring); [] cuts both. For a frozen run command that sends the evaluation to a remote machine (a GPU) and waits for it. Held-out data stays out of sight either way. Unset: [\"net\"], the network stays and the session's sockets are cut (an instrument pinned by an older `ar init` cannot cut them: `ar doctor` says so)."
+        },
+        "remote": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "host"
+          ],
+          "description": "Run every evaluation on another host over ssh (a GPU machine): each arm's copy goes to a fresh directory there with a MANIFEST of hashes, checked before one detached job runs its seeds; the job is polled, so a dropped connection loses no run, and killed past seeds × budget.run_seconds. The attempt's code never runs locally. Needs ssh (non-interactive), rsync and sha256sum, and an instrument from an `ar init` that knows --remote-host.",
+          "properties": {
+            "host": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The ssh destination (an alias of ~/.ssh/config), also the run's host in ar/experiment.toml."
+            },
+            "workdir": {
+              "type": "string",
+              "minLength": 1,
+              "default": "ar-runs",
+              "description": "Directory on the host (relative to its home) holding one fresh <utc>-<random> directory per arm and run."
+            },
+            "launch": {
+              "type": "string",
+              "pattern": "\\{cmd\\}",
+              "description": "Optional shell template the job runs under on the host, {cmd} substituted (e.g. \"nice -n 10 {cmd}\", or a site's job runner): it must run {cmd} to its end, in the foreground."
+            }
+          }
         }
       }
     },
@@ -134,6 +171,16 @@
           "type": "integer",
           "minimum": 1,
           "description": "`ar loop` stops after this many attempts in a row without a keep."
+        },
+        "total_seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The study's total run time, summed over every attempt (baselines included) and round confirmation, as ar/ledger.toml records it. Once reached, `ar forever` confirms what the round kept, records `stopped` in the ledger and exits 4. Set it before the first attempt: a value changed later is reported as an amendment (`ar status`)."
+        },
+        "total_runs": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The study's total runs of run.command (seeds), summed like total_seconds, with the same stop."
         }
       }
     },
@@ -175,7 +222,7 @@
         "backend": {
           "type": "string",
           "minLength": 1,
-          "description": "A coding-agent backend of `ar` (claude-code, scripted)."
+          "description": "A coding-agent backend of `ar`: claude-code, command (any agent CLI, its argv in args, the prompt on its stdin, its reply the last JSON object of its stdout), scripted."
         },
         "binary": {
           "type": "string",
@@ -187,7 +234,7 @@
           "items": {
             "type": "string"
           },
-          "description": "Passed through to the backend's command line."
+          "description": "Passed through to the backend's command line; for the command backend, the whole argv (~ expanded), e.g. [\"~/bin/agent.py\", \"--tier\", \"hard\"]."
         },
         "timeout_seconds": {
           "type": "integer",
@@ -197,7 +244,7 @@
         "sandbox": {
           "type": "boolean",
           "default": true,
-          "description": "Run the agent under bubblewrap, writes confined to its worktree."
+          "description": "Run the agent under bubblewrap: writes confined to its worktree, the held-out data, the study's .git and the user's session (/run, ~/.ssh, ~/.gnupg, sockets) out of reach."
         },
         "writable": {
           "type": "array",
@@ -206,6 +253,49 @@
             "minLength": 1
           },
           "description": "Directories the sandboxed agent may write besides its workspace and its state directories (~ is expanded): what the agent's own tooling writes elsewhere."
+        },
+        "secrets": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "prefixItems": [{"type": "string", "minLength": 1}, {"type": "string", "minLength": 1}],
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "description": "Keys the sandboxed agent CLI may read from the keyring, as [service, username] pairs, e.g. [[\"openrouter\", \"api_key\"]]: ar reads them outside the sandbox and serves them, read-only, to Python's keyring inside it (the sandbox has no session bus, hence no Secret Service)."
+        }
+      }
+    },
+    "controls": {
+      "type": "array",
+      "description": "Control metrics: other keys the run command prints (e.g. the metric under shuffled labels), each to stay within expect ± tolerance. A better attempt that moves one out of its band is rejected; the baseline must be within; a confirmation is GO only if the best arm's controls stay within on held-out data. Needs an instrument from an `ar init` that knows --control.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "metric",
+          "expect",
+          "tolerance"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]*$"
+          },
+          "metric": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Key of the JSON object the run command prints, besides objective.metric."
+          },
+          "expect": {
+            "type": "number"
+          },
+          "tolerance": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Absolute: the band is [expect - tolerance, expect + tolerance], for the mean over an arm's seeds."
+          }
         }
       }
     },
@@ -249,6 +339,23 @@
           "type": "number",
           "exclusiveMinimum": 0,
           "description": "LORD++ initial wealth, at most alpha (default alpha/2)."
+        }
+      }
+    },
+    "git": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The study's branch and the branch it is merged into. A study whose repository is shared works on a branch of its own, in a checkout of its own; `ar forever` merges it into `merge_into` after each round.",
+      "properties": {
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The study's working branch: `ar` refuses to run in a checkout on another one. Default: the branch checked out."
+        },
+        "merge_into": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A branch of origin that others move (e.g. main). After each round's push, `ar forever` fetches it and merges the study's branch into it, in a worktree of its own: a fast-forward when it did not move, else a merge commit, with the repository's hooks; then pushes, never forcing. A conflict or a refusing hook aborts the merge, pushes nothing, and stops `ar forever` (exit 1) with what to do."
         }
       }
     },
@@ -305,7 +412,7 @@
             "backend": {
               "type": "string",
               "minLength": 1,
-              "description": "A coding-agent backend of `ar` (claude-code, scripted)."
+              "description": "A coding-agent backend of `ar`: claude-code, command (any agent CLI, its argv in args, the prompt on its stdin, its reply the last JSON object of its stdout), scripted."
             },
             "binary": {
               "type": "string",
@@ -317,7 +424,7 @@
               "items": {
                 "type": "string"
               },
-              "description": "Passed through to the backend's command line."
+              "description": "Passed through to the backend's command line; for the command backend, the whole argv (~ expanded), e.g. [\"~/bin/agent.py\", \"--tier\", \"hard\"]."
             },
             "timeout_seconds": {
               "type": "integer",
@@ -327,7 +434,7 @@
             "sandbox": {
               "type": "boolean",
               "default": true,
-              "description": "Run the agent under bubblewrap, writes confined to its worktree."
+              "description": "Run the agent under bubblewrap: writes confined to its worktree, the held-out data, the study's .git and the user's session (/run, ~/.ssh, ~/.gnupg, sockets) out of reach."
             },
             "writable": {
               "type": "array",
@@ -336,6 +443,16 @@
                 "minLength": 1
               },
               "description": "Directories the sandboxed agent may write besides its workspace and its state directories (~ is expanded): what the agent's own tooling writes elsewhere."
+            },
+            "secrets": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "prefixItems": [{"type": "string", "minLength": 1}, {"type": "string", "minLength": 1}],
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "description": "Keys the sandboxed agent CLI may read from the keyring, as [service, username] pairs, e.g. [[\"openrouter\", \"api_key\"]]: ar reads them outside the sandbox and serves them, read-only, to Python's keyring inside it (the sandbox has no session bus, hence no Secret Service)."
             }
           }
         }
