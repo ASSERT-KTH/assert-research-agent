@@ -13,19 +13,22 @@ Each part of a command is judged in the git work tree where it runs: after `cd D
 in that tree. A linked worktree's committed pre-registrations license its runs: what makes a
 run confirmatory is that its registration is committed before the data, not the branch.
 
+The run declares its mode (`osaudit run --prereg FILE` or `--explore LOG`), wherever its script
+lives. Without a flag, the directory of the script is the default.
+
 - Confirmatory run: a run matching the run pattern (default: a path under
-  experiments/). Each experiment it invokes (experiments/<name>) must be
+  experiments/), without `--explore`. Each experiment it invokes (experiments/<name>) must be
   named by a pre-registration committed in the prereg directory, with no
   uncommitted edits and a valid TOML front matter (hypothesis, data, α, m, ...)
   — i.e. fixed for *this* experiment before the data. When osaudit.toml exists,
   the run must also go through `osaudit run --prereg <file>`, so the result
   records its mode and osaudit refuses a run on data already seen. If a custom
   run pattern names no experiment, any committed pre-registration is accepted.
-- Exploratory run: a command matching the explore pattern (default: a path
-  under explore/). Allowed without a pre-registration, but only once a fork
-  log (.md in the explore directory) with valid front matter (schema URL,
-  mode, holdout, data_seen) exists, so data-dependent choices are written
-  down as they are made.
+- Exploratory run: `osaudit run --explore LOG`, or an undeclared run matching the
+  explore pattern (default: a path under explore/). Allowed without a
+  pre-registration, but only with a valid exploration log (schema URL, mode,
+  holdout, data_seen): the LOG it names, or any log of the explore directory
+  when it names none. Data-dependent choices are written down as they are made.
 
 Any shell command that writes a committed pre-registration (redirection,
 tee, sed -i, mv/cp/rm, git checkout/restore…) is refused on both harnesses:
@@ -35,8 +38,11 @@ way around it. Writing a new, uncommitted pre-registration is allowed.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from _common import (
     AMEND_RULES,
+    Run,
     Study,
     changed_paths,
     committed_preregs,
@@ -58,6 +64,14 @@ def committed_preregs_naming(cwd: str, s: Study, ref: str) -> list[str]:
     return [h.split(":", 1)[1] for h in hits]
 
 
+def explore_way(s: Study) -> str:
+    return (
+        "or, to look at data first, use the explore skill and run it as "
+        f"`osaudit run --explore {s.explore}/<log>.md --input <data> -o {s.results}/<name>.json -- <command>` "
+        "(the result is then EXPLORATORY)."
+    )
+
+
 def confirmatory_reason(cwd: str, s: Study, cmd: str, run: str) -> str | None:
     cwd = str(repo_root(cwd))  # the study's paths are repo-relative, git pathspecs are cwd-relative
     dirty = {p for p in changed_paths(cwd) if p.startswith(s.prereg + "/")}
@@ -67,8 +81,7 @@ def confirmatory_reason(cwd: str, s: Study, cmd: str, run: str) -> str | None:
         if not tracked:
             return (
                 f"No committed pre-registration in {s.prereg}/, so this run cannot be confirmatory. "
-                "Use the preregister skill and commit it; or, to look at data first, use the explore skill "
-                f"and run from {s.explore}/ (results are then EXPLORATORY)."
+                f"Use the preregister skill and commit it; {explore_way(s)}"
             )
         if dirty:
             return f"Pre-registration has uncommitted edits ({', '.join(sorted(dirty))}). Commit it before running, so the bar is fixed before the result."
@@ -78,8 +91,7 @@ def confirmatory_reason(cwd: str, s: Study, cmd: str, run: str) -> str | None:
         if not preregs:
             return (
                 f"No committed pre-registration in {s.prereg}/ names {ref}, so this run cannot be confirmatory. "
-                f"Use the preregister skill (its experiments list names {ref}) and commit it; or, to look at data "
-                f"first, use the explore skill and run from {s.explore}/ (results are then EXPLORATORY)."
+                f"Use the preregister skill (its experiments list names {ref}) and commit it; {explore_way(s)}"
             )
         stale = sorted(dirty.intersection(preregs))
         if stale:
@@ -96,27 +108,41 @@ def confirmatory_reason(cwd: str, s: Study, cmd: str, run: str) -> str | None:
     return None
 
 
-def run_reason(tree: str, cmd: str, run: str) -> str | None:
-    """Why the runs `run` of `cmd`, in the work tree `tree`, must not happen."""
-    s = study(tree)
-    if s.audit_problem and (s.run_pattern.search(run) or s.explore_pattern.search(run)):
-        return f"{s.audit_problem} (CONVENTIONS.md, Repository). Fix it before any run."
-    if s.run_pattern.search(run):
-        return confirmatory_reason(tree, s, cmd, run)
-    if s.explore_pattern.search(run):
-        logs = sorted((repo_root(tree) / s.explore).glob("*.md"))
-        if not logs:
-            return (
-                f"Exploratory run without a fork log. Use the explore skill: open {s.explore}/<date>-<slug>.md, "
-                "reserve the holdout, then log every data-dependent choice as you make it."
-            )
-        if all(log_problems(p.read_text(encoding="utf-8")) for p in logs):
-            problems = "; ".join(log_problems(logs[0].read_text(encoding="utf-8")))
-            return (
-                f"No valid exploration log in {s.explore}/ ({logs[0].name}: {problems}). "
-                "See the explore skill (TOML front matter with schema, mode, holdout, data_seen)."
-            )
+def exploratory_reason(s: Study, run: Run) -> str | None:
+    if run.explore is not None:
+        log = Path(run.here) / run.explore
+        problems = log_problems(log.read_text(encoding="utf-8")) if log.is_file() else ["it does not exist"]
+        if problems:
+            return f"{run.explore} is not a valid exploration log: {'; '.join(problems)}. See the explore skill."
+        return None
+    logs = sorted((Path(run.tree) / s.explore).glob("*.md"))
+    if not logs:
+        return (
+            f"Exploratory run without an exploration log. Use the explore skill: open {s.explore}/<date>-<slug>.md, "
+            "reserve the holdout, then log every data-dependent choice as you make it."
+        )
+    if all(log_problems(p.read_text(encoding="utf-8")) for p in logs):
+        problems = log_problems(logs[0].read_text(encoding="utf-8"))
+        return (
+            f"No valid exploration log in {s.explore}/ ({logs[0].name}: {'; '.join(problems)}). "
+            "See the explore skill (TOML front matter with schema, mode, holdout, data_seen)."
+        )
     return None
+
+
+def run_reason(cmd: str, run: Run) -> str | None:
+    """Why `run`, a part of `cmd`, must not happen."""
+    s = study(run.tree)
+    confirmatory, exploratory = s.run_pattern.search(run.text), s.explore_pattern.search(run.text)
+    if s.audit_problem and (confirmatory or exploratory or run.explore is not None):
+        return f"{s.audit_problem} (CONVENTIONS.md, Repository). Fix it before any run."
+    if run.explore is not None and run.prereg is None:
+        return exploratory_reason(s, run)
+    if confirmatory:
+        return confirmatory_reason(run.tree, s, cmd, run.text)
+    if exploratory and run.prereg is None:
+        return exploratory_reason(s, run)
+    return None  # not a run of the study, or `--prereg` outside experiments/, which osaudit judges
 
 
 event = read_event()
@@ -134,7 +160,7 @@ if written:
     )
 else:
     # only what executes a script is a run; reading code is not
-    reason = next((r for tree, run in runs(cmd, cwd) if (r := run_reason(tree, cmd, run))), None)
+    reason = next((r for run in runs(cmd, cwd) if (r := run_reason(cmd, run))), None)
 
 if reason:
     emit({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason}})

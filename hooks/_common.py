@@ -112,7 +112,19 @@ def log_problems(text: str) -> list[str]:
     out = [] if fm.get("schema") == LOG_SCHEMA else [f'schema must be "{LOG_SCHEMA}"']
     if fm.get("mode") != "exploratory":
         out.append('mode must be "exploratory"')
-    out += [f"{k} must be a list of paths" for k in ("holdout", "data_seen") if not isinstance(fm.get(k), list)]
+    out += [
+        f"{k} must be a list of paths"
+        for k in ("holdout", "data_seen")
+        if not (isinstance(fm.get(k), list) and all(isinstance(p, str) and p for p in fm[k]))
+    ]
+    keys = fm.get("seen_keys", [])
+    if not isinstance(keys, list) or not all(
+        isinstance(e, dict)
+        and all(isinstance(e.get(k), str) and e[k] for k in ("path", "key"))
+        and isinstance(e.get("values"), list) != isinstance(e.get("file"), str)
+        for e in keys
+    ):
+        out.append("each entry of seen_keys needs path, key, and either values or file")
     return out
 
 
@@ -293,14 +305,46 @@ def _tree_of(here: str, words: list[str]) -> str:
     return str(top)
 
 
-def runs(cmd: str, cwd: str) -> list[tuple[str, str]]:
-    """(work tree, its runs joined) for every work tree the command runs a script in: the gate
-    reads the pre-registrations of the tree that runs the command, a linked worktree included."""
-    out: dict[str, list[str]] = {}
+@dataclass(frozen=True)
+class Run:
+    """A command that executes a script. `tree`: the git work tree whose study it belongs to (a
+    linked worktree included); `here`: the directory it runs in; `prereg` and `explore`: the file
+    given to `osaudit run --prereg` / `--explore`, which declares its mode."""
+
+    tree: str
+    here: str
+    words: list[str]
+    prereg: str | None
+    explore: str | None
+
+    @property
+    def text(self) -> str:
+        return " ".join(self.words)
+
+
+def _osaudit_flags(words: list[str]) -> dict[str, str]:
+    """The --prereg/--explore of a command that is `osaudit run`, however launched (uv run, python -m);
+    {} for another command, even one that has these words among a script's arguments."""
+    end = words.index("--") if "--" in words else len(words)
+    at = next((i for i in range(end - 1) if os.path.basename(words[i]) == "osaudit" and words[i + 1] == "run"), None)
+    if at is None or any(re.search(r"\.(py|sh|R|jl|js)$", w) for w in words[:at]):
+        return {}
+    out = {}
+    for i in range(at + 2, end):
+        flag, eq, value = words[i].partition("=")
+        if flag in ("--prereg", "--explore"):
+            out[flag] = value if eq else words[i + 1] if i + 1 < end else ""
+    return out
+
+
+def runs(cmd: str, cwd: str) -> list[Run]:
+    """Every run of a shell command, each with the mode it declares."""
+    out = []
     for here, w, _ in segments(cmd, cwd):
         if _is_run(w):
-            out.setdefault(_tree_of(here, w), []).append(" ".join(w))
-    return [(tree, "\n".join(r)) for tree, r in out.items()]
+            flags = _osaudit_flags(w)
+            out.append(Run(_tree_of(here, w), here, w, flags.get("--prereg"), flags.get("--explore")))
+    return out
 
 
 def shell_write_targets(cmd: str, cwd: str = ".") -> list[tuple[str, str]]:

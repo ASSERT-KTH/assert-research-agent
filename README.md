@@ -61,36 +61,15 @@ In a research agent this is enforced, not just advised:
 
 ## Confirmatory vs exploratory 🔀
 
-The formal difference: **could the analysis still change after seeing the
-data?**
+Could the analysis still change after seeing the data? If a pre-registration
+shows it could not, the result is ✅ **confirmatory**. Any other result is
+🔭 **exploratory**: it estimates effect sizes and generates hypotheses, and
+never confirms.
 
-- ✅ **Confirmatory** — before any data is looked at, a timestamped git
-  commit fixes the hypothesis, the data range, the procedure, the test
-  statistic and α, the decision rule, and the number of tests m. The
-  p-value then means what it says, P(reject | H0) ≤ α, and a correction
-  such as Holm works because m is known. Amendments are allowed before the
-  data is seen, as new commits.
-- 🔭 **Exploratory** — some choice was made after seeing results: running
-  the exploration because a pilot came out empty, a window picked because
-  it looked clean, a subset kept, a threshold placed at a gap. Each fork
-  depends on the data, so the real number of tests is unknown and p-values
-  and CIs are not calibrated. Exploration estimates effect sizes and
-  generates hypotheses; it **never confirms**.
-
-An exploratory finding becomes confirmatory only by a new pre-registration
-that fixes its forks as parameters and runs on data nobody has seen —
-reserve the holdout before the first look.
-
-How the infrastructure supports both:
-
-- `experiments/<name>` runs are confirmatory: gated on a committed
-  `prereg/*.md` that names `experiments/<name>`.
-- `explore/` runs are exploratory: allowed without a pre-registration, but
-  only once a fork log `explore/<date>-<slug>.md` exists (`explore` skill).
-- Every report entry is labelled `CONFIRMATORY` or `EXPLORATORY`; the stop
-  hook sends the agent back if new results come with an unlabelled entry.
-- Every results file is written by `osaudit run --prereg` or `--explore`,
-  which records the mode in its provenance (see below).
+A run declares its mode, `osaudit run --prereg FILE` or `--explore LOG`; every
+choice made while exploring goes in the exploration log, and the data reserved
+for the confirmation is not read. The definition and all the rules are in one
+place, [CONVENTIONS.md, Study](CONVENTIONS.md#study).
 
 ## Specification and audit: CONVENTIONS.md and osaudit 📜
 
@@ -115,7 +94,8 @@ Two tools enforce it at two moments:
     (`study/not-preregistered`), on registered experiments and data
     (`study/prereg-mismatch`), not amended without a record or after the
     data was seen (`study/amended`), and on data no exploration had touched
-    before the run, by path or by sha256 (`study/data-reused`);
+    before the run, by path or by sha256 (`study/data-reused`), and that no
+    exploration read its own holdout (`study/holdout-touched`);
   - `osaudit numbers` flags a paper number traced to exploratory results
     whose paragraph does not say so (`numbers/exploratory-unlabelled`).
 
@@ -134,7 +114,7 @@ Three layers, from always-on to on-demand to enforced:
   loaded only when the task matches its description. Same format for Claude
   Code and Codex. Turn principles into steps and templates:
   - `preregister` — premise check, hypothesis, unseen data range, α, m, GO/STOP/DISASTER table, committed before a confirmatory run
-  - `explore` — holdout reserved, fork log kept as choices are made, output labelled EXPLORATORY, ends in hypotheses to pre-register
+  - `explore` — holdout reserved, exploration log kept as choices are made, output labelled EXPLORATORY, ends in hypotheses to pre-register
   - `validate-instrument` — known-answer check, units, coverage, median/top1
   - `add-control` — baseline + laziest-alternative arms, interleaved, arm recorded
   - `report-result` — mode label first, fixed reporting order, negatives as loud as positives
@@ -143,7 +123,7 @@ Three layers, from always-on to on-demand to enforced:
   check the repo. Same JSON protocol on both harnesses. Silent unless
   something is wrong.
   - `inject_discipline.py` (`SessionStart`) — injects `system-prompt.md`
-  - `gate_run.py` (`PreToolUse` Bash) — a *run* is a command that executes a script (an interpreter or runner such as `python`, `bash`, `uv run`, `osaudit run`, `sbatch`, or the script by its path; reading code never is); denies a confirmatory run unless a committed pre-registration with valid front matter names that experiment (and, with `osaudit.toml`, unless it goes through `osaudit run --prereg`), an exploratory run without a fork log, and any shell command writing a committed pre-registration (redirection, `tee`, `sed -i`, `mv`/`cp`/`rm`, `git checkout`/`restore`…; best effort, an interpreter writing the file is not caught)
+  - `gate_run.py` (`PreToolUse` Bash) — a *run* is a command that executes a script (an interpreter or runner such as `python`, `bash`, `uv run`, `osaudit run`, `sbatch`, or the script by its path; reading code never is); denies a confirmatory run unless a committed pre-registration with valid front matter names that experiment (and, with `osaudit.toml`, unless it goes through `osaudit run --prereg`), an exploratory run (`osaudit run --explore LOG`, wherever the script is, or a script of `explore/`) without a valid exploration log, and any shell command writing a committed pre-registration (redirection, `tee`, `sed -i`, `mv`/`cp`/`rm`, `git checkout`/`restore`…; best effort, an interpreter writing the file is not caught)
   - `guard_prereg.py` (`PreToolUse` Edit/Write on Claude, `apply_patch` on Codex) — asks (Claude) or denies (Codex) before a committed pre-registration changes
   - `check_report.py` (`Stop`) — sends the agent back once if `results/` changed but no report was written, the new entry is not labelled CONFIRMATORY/EXPLORATORY, or `osaudit results`/`study` report findings
 
@@ -158,14 +138,15 @@ version: [`CONVENTIONS.md`](CONVENTIONS.md)). Override the directories in
 `osaudit.toml [study]` (shared with osaudit) or with environment variables,
 which take precedence:
 
-- `experiments/` — confirmatory entry points (`[study] experiments`,
+- `experiments/` — the experiments (`[study] experiments`,
   `RESEARCH_EXPERIMENTS_DIR`); a shell command touching a path here is a
-  *confirmatory run* (`RESEARCH_RUN_PATTERN`, a regex);
+  *confirmatory run* (`RESEARCH_RUN_PATTERN`, a regex), unless it declares
+  `osaudit run --explore LOG`;
   `experiments/<name>` (first component, a script or a directory) is the
   experiment it runs, and a committed pre-registration must contain that
   path (`RESEARCH_EXPERIMENT_PATTERN`, a regex whose group 1 is the path)
 - `prereg/` — pre-registrations, one `.md` per question (`[study] prereg`, `RESEARCH_PREREG_DIR`)
-- `explore/` — exploratory scripts and their fork logs; a shell command
+- `explore/` — exploration logs, and scripts that only explore; a shell command
   touching a path here is an *exploratory run* (`RESEARCH_EXPLORE_PATTERN`,
   a regex; logs in `[study] explore`, `RESEARCH_EXPLORE_DIR`)
 - `results/` — results JSON with provenance (`[study] results`, `RESEARCH_RESULTS_DIR`)

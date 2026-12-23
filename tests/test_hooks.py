@@ -27,7 +27,7 @@ def git(repo: Path, *args: str) -> None:
 
 def commit_all(repo: Path, msg: str) -> None:
     git(repo, "add", "-A")
-    git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", msg)
+    git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-qm", msg)
 
 
 @pytest.fixture
@@ -460,3 +460,51 @@ def test_guard_asks_on_worktree_prereg_from_main_checkout(repo: Path, worktree: 
     target = str(worktree / "prereg" / "a.md")
     assert decision(guard(repo, {"tool_name": "Edit", "tool_input": {"file_path": target}})) == "ask"
     assert decision(guard(repo, apply_patch(f"Update File: {target}"))) == "deny"
+
+
+@pytest.fixture
+def logged(repo: Path) -> Path:
+    (repo / "explore").mkdir()
+    (repo / "explore" / "log.md").write_text(LOG)
+    (repo / "explore" / "bad.md").write_text("# no front matter\n")
+    return repo
+
+
+EXPLORE = "osaudit run --explore explore/log.md --input data/a -o results/a.json -- "
+
+
+@pytest.mark.parametrize("cmd", [
+    EXPLORE + "python experiments/run.py data/a",
+    EXPLORE.replace("--explore ", "--explore=") + "python experiments/run.py",
+    "uv run " + EXPLORE + "bash experiments/pilot/run.sh",
+    "python -m " + EXPLORE + "python experiments/run.py",
+    EXPLORE + "python scripts/look.py",
+    "cd explore && osaudit run --explore log.md -o ../results/a.json -- python ../experiments/run.py",
+])
+def test_explore_flag_decides_over_the_directory(logged: Path, cmd: str) -> None:
+    assert gate(logged, cmd) == {}
+
+
+@pytest.mark.parametrize("cmd", [
+    "python experiments/run.py",
+    EXPLORE + "python explore/look.py; python experiments/run.py",  # each run declares its own mode
+    "python experiments/run.py " + EXPLORE,  # the flag of osaudit, not an argument of the script
+    "osaudit run -o results/a.json -- python experiments/run.py --explore explore/log.md",
+    "osaudit run --prereg prereg/none.md -o results/a.json -- python experiments/run.py",
+])
+def test_experiment_without_the_explore_flag_still_needs_a_prereg(logged: Path, cmd: str) -> None:
+    out = gate(logged, cmd)
+    assert denied(out) and "osaudit run --explore" in out["hookSpecificOutput"]["permissionDecisionReason"]
+
+
+@pytest.mark.parametrize("log, problem", [("explore/none.md", "does not exist"), ("explore/bad.md", "front matter")])
+@pytest.mark.parametrize("script", ["explore/look.py", "experiments/run.py", "scripts/look.py"])
+def test_the_log_a_run_names_must_be_valid(logged: Path, log: str, problem: str, script: str) -> None:
+    out = gate(logged, f"osaudit run --explore {log} --input data/a -o results/a.json -- python {script}")
+    assert denied(out) and problem in out["hookSpecificOutput"]["permissionDecisionReason"]
+
+
+def test_prereg_flag_is_not_an_exploratory_run(repo: Path) -> None:
+    """osaudit judges the registration; the hook must not ask for an exploration log."""
+    prereg(repo, "a.md", valid("explore/look.py"))
+    assert gate(repo, "osaudit run --prereg prereg/a.md -o results/a.json -- python explore/look.py") == {}

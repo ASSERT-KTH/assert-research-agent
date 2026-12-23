@@ -15,11 +15,12 @@ entry is exploratory. The `check_report` hook sends you back if a new entry
 carries neither label.
 
 - **CONFIRMATORY**: run under a committed pre-registration, on its unseen
-  data range, with no amendment after the data was seen. Carries the
+  data range, with no amendment after the data was seen, or one whose `scope`
+  leaves this decision out. Carries the
   verdict and the per-test thresholds after correction for m.
-- **EXPLORATORY**: anything else, including a confirmatory run whose
+- **EXPLORATORY**: anything else, including a pilot, and a decision whose
   analysis changed after seeing data. Carries the fork count and the
-  `explore/` log, effect sizes with "uncalibrated" intervals, no verdict,
+  exploration log, effect sizes with "uncalibrated" intervals, no verdict,
   and the hypotheses it generated.
 
 ## Order

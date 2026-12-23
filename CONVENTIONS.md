@@ -19,24 +19,30 @@ schema = "https://github.com/ASSERT-KTH/assert-research-agent/blob/main/schemas/
 
 [study]
 prereg = "prereg"            # pre-registrations, one .md per question
-explore = "explore"          # exploratory scripts and their logs
-experiments = "experiments"  # confirmatory entry points, experiments/<name>
+explore = "explore"          # exploration logs, and scripts that are exploratory by default
+experiments = "experiments"  # experiments/<name>: confirmatory by default
 results = "results"          # results JSON files (when [results] files is not declared)
 report = ["REPORT.md", "NOTES.md", "README.md"]   # the written record
 ```
 - The paper is LaTeX sources or a PDF. When both exist, the LaTeX sources are audited. *Prevents: auditing a stale PDF that no longer matches the sources.*
 - A Markdown document that states results (a findings file, a report) carries TOML front matter (`+++ ... +++`) with its structured data, starting with `schema = "https://github.com/ASSERT-KTH/assert-research-agent/blob/main/schemas/document-v1.json"`, and is declared in `[paper] md`; its numbers are then audited as a paper's. A Markdown file without front matter is not audited. *Prevents: results stated in Markdown, the usual form of a findings file, escaping the audit that a paper gets.*
-- Every structured data file names its schema in a mandatory `schema` key: the URL of a versioned JSON Schema in [`schemas/`](schemas/) of this repository (`https://github.com/ASSERT-KTH/assert-research-agent/blob/main/schemas/<name>-v<n>.json`). A missing or unknown URL is a defect (`schema/missing`, `schema/unknown`; refused by `hook:gate_run`). The schemas: [`audit-v1`](schemas/audit-v1.json) (`osaudit.toml`), [`prereg-v1`](schemas/prereg-v1.json) (pre-registration front matter), [`exploration-log-v1`](schemas/exploration-log-v1.json), [`document-v1`](schemas/document-v1.json) (front matter of an audited Markdown document), [`provenance-v1`](schemas/provenance-v1.json) (results provenance, written by `osaudit run`), [`experiment-v1`](schemas/experiment-v1.json) (`experiment.toml`, one per experiment), [`autoresearch-v1`](schemas/autoresearch-v1.json) (`autoresearch.toml`, the walls of a search loop), [`ledger-v1`](schemas/ledger-v1.json) (`ar/ledger.toml`, every attempt and confirmatory test of a search loop), [`claim-v1`](schemas/claim-v1.json) (`claims/<id>.toml`, a law or a contradiction registered before its test). *Prevents: a data file whose format cannot be found, checked or evolved; whoever finds one is led back to these conventions.*
+- Every structured data file names its schema in a mandatory `schema` key: the URL of a versioned JSON Schema in [`schemas/`](schemas/) of this repository (`https://github.com/ASSERT-KTH/assert-research-agent/blob/main/schemas/<name>-v<n>.json`). A missing or unknown URL is a defect (`schema/missing`, `schema/unknown`; refused by `hook:gate_run`). The schemas: [`audit-v1`](schemas/audit-v1.json) (`osaudit.toml`), [`prereg-v1`](schemas/prereg-v1.json) (pre-registration front matter), [`exploration-log-v1`](schemas/exploration-log-v1.json), [`document-v1`](schemas/document-v1.json) (front matter of an audited Markdown document), [`provenance-v1`](schemas/provenance-v1.json) (results provenance, written by `osaudit run`), [`experiment-v2`](schemas/experiment-v2.json) (`experiment.toml`, one per experiment; a file that names [`experiment-v1`](schemas/experiment-v1.json) stays valid as such), [`autoresearch-v1`](schemas/autoresearch-v1.json) (`autoresearch.toml`, the walls of a search loop), [`ledger-v1`](schemas/ledger-v1.json) (`ar/ledger.toml`, every attempt and confirmatory test of a search loop), [`claim-v1`](schemas/claim-v1.json) (`claims/<id>.toml`, a law or a contradiction registered before its test). *Prevents: a data file whose format cannot be found, checked or evolved; whoever finds one is led back to these conventions.*
 - Every machine-readable file of the audit (configuration, derivations, ledgers) is TOML. *Prevents: two parsers, two sets of quoting rules, two ways to be wrong.*
 - An entry of `osaudit.toml` that matches nothing in the paper is a defect, and is reported. *Prevents: allow-lists and derivations that outlive the text they justified.*
 
 ## Study
 
-Every result is **confirmatory** or **exploratory**. The difference is whether the analysis could still change after seeing the data. Only a confirmatory result confirms; an exploratory one estimates effect sizes and generates hypotheses, and its p-values and intervals are not calibrated.
+Every result is **confirmatory** or **exploratory**. This section is the one definition of the two; the prompt, the skills, the hooks and osaudit apply it.
+
+- A result is confirmatory when a pre-registration fixed its analysis before anyone saw its data, and the repository proves it. Any other result is exploratory: the analysis could still change after seeing the data, or nothing shows that it could not. An unlabelled result is therefore exploratory. *Prevents: a result that counts as neither, and is read as the stronger one.*
+- Only a confirmatory result confirms. An exploratory one estimates effect sizes and generates hypotheses; its p-values and intervals are not calibrated, and it has no verdict. *Prevents: a forked p-value read as a 5% false-positive rate.*
+- The mode belongs to a run, and the run declares it: `osaudit run --prereg FILE` is confirmatory, `osaudit run --explore LOG` exploratory, wherever the script lives. The directory is only the default of a run that declares nothing: confirmatory under `experiments/`, exploratory under `explore/` (`hook:gate_run`). *Prevents: a pilot of an experiment refused, or labelled confirmatory, because of where its script is.*
+- One experiment may have both: a pilot, logged, then its pre-registered test. The mode of the experiment is that of its verdict, confirmatory when it has such a test. *Prevents: an experiment's label applied to its pilot's numbers.*
+- The mode is not the purpose: an `open-question` can be settled by a pre-registered test, an `explanation` can be explored. *Prevents: a mode inferred from why the work was done.*
 
 ### Pre-registration (confirmatory)
 
-- A confirmatory run is a run of `experiments/<name>` (a script, or a directory of them) under a pre-registration `prereg/<yyyy-mm-dd>-<slug>.md` that names it, committed before the run with no uncommitted change, in the git work tree that runs it: a linked worktree's branch registers for the runs made in that worktree (`hook:gate_run`, `study/not-preregistered`). *Prevents: a bar written after the result, and a registration for one experiment used to license another.*
+- A confirmatory run runs `experiments/<name>` (a script, or a directory of them) under a pre-registration `prereg/<yyyy-mm-dd>-<slug>.md` that names it, committed before the run with no uncommitted change, in the git work tree that runs it: a linked worktree's branch registers for the runs made in that worktree (`hook:gate_run`, `study/not-preregistered`). *Prevents: a bar written after the result, and a registration for one experiment used to license another.*
 - A pre-registration is not a plan, and is never named `plan*`. Plans are working scratch, edited during execution and often not committed; predictions kept only in a plan have no verifiable date. *Prevents: "pre-registered" claims that rest on a gitignored file last touched seconds before the results were committed.*
 - A pre-registration is Markdown that starts with TOML front matter between `+++` lines. Every field below is mandatory, except `amendments` (`hook:gate_run`, `study/not-preregistered`). *Prevents: a registration no tool can read, so its α, its m and its data are whatever someone later says they were.*
 
@@ -71,8 +77,8 @@ why = "three more tests added to the family"
 
 ### Exploration (exploratory)
 
-- An exploratory run is a run from `explore/`, allowed without a pre-registration once an exploration log `explore/<yyyy-mm-dd>-<slug>.md` exists (`hook:gate_run`). *Prevents: forks taken and never written down.*
-- An exploration log starts with TOML front matter, and its body lists every fork as it is made: what was chosen, over what, because of what was seen. *Prevents: an unknown number of tests behind every exploratory number.*
+- An exploratory run needs no pre-registration, but an exploration log, `explore/<yyyy-mm-dd>-<slug>.md`, with valid front matter: the log it names with `--explore`, or, for an undeclared run from `explore/`, any (`hook:gate_run`, `osaudit run --explore`). *Prevents: forks taken and never written down, and a malformed log whose `data_seen` no tool reads.*
+- An exploration log starts with TOML front matter, and its body lists every fork as it is made. A fork is a choice of the analysis made after seeing data: what was chosen, over what, because of what was seen. *Prevents: an unknown number of tests behind every exploratory number.*
 
 ```toml
 +++
@@ -83,19 +89,20 @@ data_seen = ["data/train.csv"]   # every path looked at, kept current
 +++
 ```
 
+- **The holdout is not explored.** No exploratory run reads the `holdout` of its own log, by path or as a copy under another name, before a confirmatory run has read it (`osaudit run --explore`, `study/holdout-touched`). *Prevents: reserved data spent by mistake, and noticed only when the confirmation is refused.*
 - **Seen data is spent.** No input of a confirmatory run is an input of an exploratory or unlabelled run made no later than it (same sha256, under any name; ordered by the provenance `now`), nor overlaps the `data_seen` of a log committed before it: in the history of the run's commit (git ancestry, which survives a rebase), or else with a committer date no later than it (`study/data-reused`). Exploring a confirmatory result's data afterwards, for instance to check it for a confound, leaves that result confirmatory. The data is then spent: any later registration on it is refused by this same rule. *Prevents: confirming a hypothesis on the data that suggested it, without forbidding the audit of a confirmed result.*
 - A row-level holdout is declared on both sides: the exploration log lists the rows it saw, by key (`seen_keys = [{path = "data/problems.parquet", key = "task_id", values = [...]}]`, or `file =` a list of values), and a confirmatory input made from seen data is declared with `osaudit run --derived-from INPUT SOURCE KEY`. Such an input holds no seen key value, and its source's seen rows are recorded (`study/data-reused`). An input that a committed script names together with seen data, without `--derived-from`, is reported (`study/derived-undeclared`). *Prevents: seen rows re-saved under a new name passing as unseen.*
 - An exploratory finding becomes confirmatory only through a new pre-registration that fixes its forks as parameters and runs on data nobody has seen. *Prevents: relabelling.*
 
 ### Runs and reports
 
-- Every run that produces a results file goes through `osaudit run`, labelled: `--prereg prereg/<file>.md` for a confirmatory run (refused unless the result would pass `osaudit study`), `--explore explore/<file>.md` for an exploratory one. A results file without a mode is unlabelled: never confirmatory. *Prevents: a mode claimed after the fact.*
+- Every run that produces a results file goes through `osaudit run`, labelled: `--prereg prereg/<file>.md` for a confirmatory run (refused unless the result would pass `osaudit study`), `--explore explore/<file>.md` for an exploratory one. A results file without a mode is unlabelled. *Prevents: a mode claimed after the fact.*
 - Every entry of the report says `CONFIRMATORY` or `EXPLORATORY` (`hook:check_report`). A confirmatory entry carries its pre-registration and verdict; an exploratory one its log, fork count and effect sizes, and no verdict. *Prevents: an exploratory p-value reported under a confirmatory verdict.*
-- A number of the paper traced to exploratory results says "exploratory" in its paragraph (`numbers/exploratory-unlabelled`). *Prevents: a reader taking a forked p-value at face value.*
+- A number of the paper traced to exploratory results (unlabelled ones included, once the study labels any) says "exploratory" in its paragraph (`numbers/exploratory-unlabelled`). *Prevents: a reader taking a forked p-value at face value.*
 
 ### Purpose (ideas and experiments)
 
-- An idea and an experiment state why they are done, as one `purpose`: `open-question` (no hypothesis yet; exploratory), `explanation` (why or how an already observed effect arises), `confirmation` (a pre-registered test of a stated hypothesis on unseen data, including a re-run of one's own result), `external-validity` (does a known result hold on other systems, data or settings), `instrument-validity` (is a measuring tool trustworthy) or `replication` (re-running a published paper's claim). *Prevents: a backlog that cannot be balanced or filtered by what each item would teach.*
+- An idea and an experiment state why they are done, as one `purpose`: `open-question` (a question without a stated hypothesis when it was asked), `explanation` (why or how an already observed effect arises), `confirmation` (a pre-registered test of a stated hypothesis on unseen data, including a re-run of one's own result), `external-validity` (does a known result hold on other systems, data or settings), `instrument-validity` (is a measuring tool trustworthy) or `replication` (re-running a published paper's claim). *Prevents: a backlog that cannot be balanced or filtered by what each item would teach.*
 - An explanation points at the observation it explains (`explains`: report sections or experiment ids); a replication names each paper and claim (`replicates = [{ paper, claim }]`), the paper linked to its related-work entry, which exists only once its full text was read. *Prevents: explaining an effect nobody measured, and "replicating" a paper from its abstract.*
 - `purpose` is optional in the schemas, for backward compatibility; a repository makes it mandatory in its own checks.
 
@@ -142,14 +149,15 @@ order = ["readout-probe"]   # the next idea first
 
 ### Experiments
 
-- Every experiment, confirmatory or exploratory, has a directory with an `experiment.toml` ([`experiment-v1`](schemas/experiment-v1.json)), the single source of its metadata: question, mode, status, dates, pre-registrations, models, scripts, and runs. Its README and any summary table listing experiments are generated from it, never edited by hand. *Prevents: an experiment that only re-ran other scripts with new flags, and so has no visible code or command.*
+- Every experiment, confirmatory or exploratory, has a directory with an `experiment.toml` ([`experiment-v2`](schemas/experiment-v2.json)), the single source of its metadata: question, mode, status, dates, pre-registrations, models, scripts, and runs. Its README and any summary table listing experiments are generated from it, never edited by hand. *Prevents: an experiment that only re-ran other scripts with new flags, and so has no visible code or command.*
+- An exploratory experiment names its `exploration_log` once it is started, or says why it has none (`no_log`); a confirmatory one also lists the logs of its pilots. *Prevents: exploratory experiments with no trace of their forks, and logs invented after the fact.*
 - A run records the code it ran, the exact command (or `command not recorded`), the launch script, the results it wrote, and its instrument check with the check's outcome on the committed results. Every results entry belongs to exactly one run. *Prevents: results whose producing command is known only to a shell history on a remote machine.*
 - What an experiment found is its `evidence`: one entry per claim, each with a strength **per model** (`strong`: present, and the checks and controls pass on that model; `moderate`: present, but a check or control fails on that model, or only in part of the conditions; `weak`: a trace only; `none`: tested and absent; a model not named was not tested for the claim), the numbers and cut that set each level (`basis`), and its findings section. Evidence is not a verdict: an exploratory experiment has evidence and no `verdict`; a confirmatory one also has a `verdict` once it is done, the outcome of each decision rule of its pre-registration (GO, STOP, DISASTER). *Prevents: an effect seen on one model reported as a property of all, and an exploratory strength read as a confirmatory decision.*
 - A check passes iff `bash -e -c CHECK` exits 0, so a failure inside a loop fails the check, and `check_passes` is re-verified by running it. *Prevents: a loop of checks whose exit status is its last iteration's, recorded as passing.*
 - Launch scripts are committed in the experiment directory before they run on a remote host. *Prevents: the provenance of a result living only on the machine that computed it.*
 
 ```toml
-schema = "https://github.com/ASSERT-KTH/assert-research-agent/blob/main/schemas/experiment-v1.json"
+schema = "https://github.com/ASSERT-KTH/assert-research-agent/blob/main/schemas/experiment-v2.json"
 id = "exp06"
 title = "Repairing the method readout"
 question = "Does a value context (`_o = x.`) repair the method readout?"
@@ -157,6 +165,7 @@ purpose = "instrument-validity"
 mode = "exploratory"
 status = "done"
 started = 2026-10-08
+exploration_log = ["../../explore/2026-10-08-method-readout.md"]
 table = "interventions"
 
 models = ["Qwen/Qwen2.5-Coder-7B-Instruct", "poolside/Laguna-XS-2.1"]

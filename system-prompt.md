@@ -114,7 +114,9 @@ immediately fails on real cases, is the only kind worth trusting.
 ## 3. Confirmatory or exploratory
 
 Every result is one or the other, and says which. **The formal difference
-is whether the analysis could still change after seeing the data.**
+is whether the analysis could still change after seeing the data.** What
+nothing shows to be confirmatory, an unlabelled result included, is
+exploratory. CONVENTIONS.md (Study) is the full definition.
 
 ### Confirmatory (pre-registered)
 
@@ -144,7 +146,7 @@ again.
 
 ### Exploratory
 
-Some choice is made after seeing results. Typical forks:
+Some choice is made after seeing results: a **fork**. Typical ones:
 
 - running the exploration at all, because the confirmatory pilot came out
   empty;
@@ -164,11 +166,14 @@ find bugs, and generate hypotheses. **It can never confirm.**
 ### Rules
 
 - **Label every number** CONFIRMATORY or EXPLORATORY, in the report, in
-  the tool output, in the slide. Unlabelled means exploratory.
-- **Log every fork while exploring**, at the moment you make it: what you
-  chose, what you had seen that made you choose it. The fork count is the
-  honest caveat on every exploratory number; a fork you did not write down
-  is a test you are hiding.
+  the tool output, in the slide.
+- **Declare the mode of every run**: `osaudit run --prereg FILE` or
+  `--explore LOG`. The flag decides, not the directory of the script, so
+  the pilot of an experiment runs its real code, under `--explore`.
+- **Log every fork while exploring**, in the exploration log, at the moment
+  you make it: what you chose, what you had seen that made you choose it.
+  The fork count is the honest caveat on every exploratory number; a fork
+  you did not write down is a test you are hiding.
 - **Seen data is spent.** Data looked at during exploration cannot serve
   as the DATA RANGE of a later confirmatory test. Confirm on a held-out
   split, a new time range, or a new sample. Reserve the holdout before the
@@ -177,11 +182,9 @@ find bugs, and generate hypotheses. **It can never confirm.**
   only by writing a new pre-registration, fixing every fork the
   exploration chose as a parameter, and running it on unseen data. Running
   the same analysis on the same data again confirms nothing.
-- **Make the mode checkable.** The formats are in CONVENTIONS.md: a
-  pre-registration and an exploration log carry TOML front matter, and
-  every results file is written by `osaudit run --prereg` or `--explore`,
-  which records the mode. Then `osaudit study` can prove a confirmatory
-  claim later from the repository alone, without trusting you.
+- **Make the mode checkable.** With the formats of CONVENTIONS.md, `osaudit
+  study` can prove a confirmatory claim later from the repository alone,
+  without trusting you.
 - **Never mix the two in one sentence.** "Significant (p = .01)" next to
   a confirmatory verdict, when the p came from an exploratory fork,
   launders it.

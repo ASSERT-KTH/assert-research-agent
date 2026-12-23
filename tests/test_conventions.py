@@ -18,7 +18,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "hooks"))
 
-from _common import prereg_problems  # noqa: E402
+from _common import log_problems, prereg_problems  # noqa: E402
 
 CONVENTIONS = (ROOT / "CONVENTIONS.md").read_text(encoding="utf-8")
 FRONT_MATTERS = re.findall(r"```toml\n(\+\+\+\n.*?\n\+\+\+)\n```", CONVENTIONS, re.DOTALL)
@@ -58,10 +58,58 @@ def test_validators_agree_on_broken_examples() -> None:
         assert bool(prereg_problems(broken)) and bool(study.prereg_problems(fm)), broken
 
 
-def test_exploration_log_example_parses() -> None:
-    fm = tomllib.loads(example("exploratory").strip("+\n"))
-    assert fm["mode"] == "exploratory"
-    assert all(isinstance(p, str) for p in fm["holdout"] + fm["data_seen"])
+def skill_template(name: str) -> str:
+    block = re.search(r"```markdown\n(\+\+\+\n.*?)```", (ROOT / "skills" / name / "SKILL.md").read_text(), re.DOTALL)
+    assert block, f"the {name} skill must hold a template with front matter"
+    return block.group(1)
+
+
+def log_examples() -> dict[str, str]:
+    return {"CONVENTIONS.md": example("exploratory"), "explore skill": skill_template("explore")}
+
+
+@pytest.mark.parametrize("where", ["CONVENTIONS.md", "explore skill"])
+def test_exploration_log_examples_pass_every_validator(where: str) -> None:
+    text = log_examples()[where]
+    assert log_problems(text) == []
+    study = osaudit_study()
+    fm, why = study.front_matter(text)
+    assert fm is not None, why
+    assert study.log_problems(fm) == []
+    jsonschema().validate(fm, schema("exploration-log-v1"))
+
+
+def test_log_validators_agree_on_broken_logs() -> None:
+    study, good = osaudit_study(), example("exploratory")
+    head = 'mode = "exploratory"\n'
+    for broken in (good.replace("exploration-log-v1", "exploration-log-v0"), good.replace(head, ""),
+                   good.replace("holdout =", "held ="), good.replace('["data/train.csv"]', '"data/train.csv"'),
+                   good.replace('["data/test"]', "[1]"), good.replace(head, head + 'seen_keys = [{path = "p"}]\n'),
+                   good.replace(head, head + 'seen_keys = [{path = "p", key = "k", values = [], file = "f"}]\n')):
+        fm, _ = study.front_matter(broken)
+        assert broken != good and bool(log_problems(broken)) and bool(study.log_problems(fm)), broken
+        with pytest.raises(jsonschema().ValidationError):
+            jsonschema().validate(fm, schema("exploration-log-v1"))
+
+
+def test_prereg_template_has_every_key() -> None:
+    """Its values are placeholders; its keys are those of the specification."""
+    keys = set(re.findall(r"^(\w+) = ", skill_template("preregister").split("+++")[1], re.M))
+    assert set(schema("prereg-v1")["required"]) <= keys
+
+
+DOCS = [ROOT / "CONVENTIONS.md", ROOT / "README.md", ROOT / "system-prompt.md", *sorted(ROOT.glob("skills/*/SKILL.md")),
+        *sorted(ROOT.glob("hooks/*.py")), *sorted(ROOT.glob("schemas/*.json"))]
+
+
+def test_one_name_and_one_definition_of_exploratory() -> None:
+    texts = {p: re.sub(r"\s+", " ", p.read_text(encoding="utf-8")) for p in DOCS}
+    assert [p.name for p, t in texts.items() if re.search("fork log", t, re.I)] == []  # the exploration log
+    assert [p.name for p, t in texts.items() if "no hypothesis yet; exploratory" in t or "no hypothesis yet, exploratory" in t] == []
+    # An amendment after data is never described without its scope.
+    for p, t in texts.items():
+        if p.suffix == ".md" and re.search(r"data_seen = true|amend\w+ (made )?after", t, re.I):
+            assert "scope" in t, p
 
 
 def test_study_table_example_matches_hook_defaults(tmp_path: Path) -> None:
@@ -160,11 +208,11 @@ def test_idea_examples_validate() -> None:
 def test_experiment_example_validates() -> None:
     import copy
 
-    block = re.search(r'```toml\n(schema = "[^"]*experiment-v1.json"\n.*?)```', CONVENTIONS, re.DOTALL)
+    block = re.search(r'```toml\n(schema = "[^"]*experiment-v2.json"\n.*?)```', CONVENTIONS, re.DOTALL)
     assert block, "CONVENTIONS.md must show an experiment.toml example"
     data = tomllib.loads(block.group(1))
     data["started"] = data["started"].isoformat()  # TOML dates are validated as ISO strings
-    jsonschema().validate(data, schema("experiment-v1"))
+    jsonschema().validate(data, schema("experiment-v2"))
     no_schema = {k: v for k, v in data.items() if k != "schema"}
     unregistered = {**data, "mode": "confirmatory"}  # confirmatory needs prereg and verdict
     exploratory_verdict = {**data, "verdict": [{"name": "H1", "decision": "GO"}]}  # evidence is not a verdict
@@ -173,17 +221,27 @@ def test_experiment_example_validates() -> None:
     no_outcome = copy.deepcopy(data)
     del no_outcome["runs"][0]["check_passes"]  # a check without its outcome
     registered = {**data, "mode": "confirmatory", "prereg": ["prereg/2026-01-01-x.md"]}
-    jsonschema().validate({**registered, "status": "running"}, schema("experiment-v1"))  # no verdict yet
+    jsonschema().validate({**registered, "status": "running"}, schema("experiment-v2"))  # no verdict yet
     undecided = {**registered, "status": "done"}  # a finished confirmatory experiment records its verdict
     legacy = {k: v for k, v in data.items() if k != "purpose"}
-    jsonschema().validate(legacy, schema("experiment-v1"))  # optional: files written before the field stay valid
+    jsonschema().validate(legacy, schema("experiment-v2"))  # optional: files written before the field stay valid
     unexplained = {**data, "purpose": "explanation"}  # an explanation points at its observation
     replicated = {**data, "purpose": "replication", "replicates": [{"paper": "related-work.md#x", "claim": "Table 1"}]}
-    jsonschema().validate(replicated, schema("experiment-v1"))
+    jsonschema().validate(replicated, schema("experiment-v2"))
     unnamed = {**data, "purpose": "replication"}  # a replication names its paper and claim
-    for broken in (no_schema, unregistered, no_outcome, exploratory_verdict, bad_level, undecided, unexplained, unnamed):
+    unlogged = {k: v for k, v in data.items() if k != "exploration_log"}
+    jsonschema().validate({**unlogged, "no_log": "run before the conventions"}, schema("experiment-v2"))
+    jsonschema().validate({**unlogged, "status": "planned"}, schema("experiment-v2"))  # nothing explored yet
+    v1 = {**unlogged, "schema": BASE + "experiment-v1.json"}
+    jsonschema().validate(v1, schema("experiment-v1"))  # files written before v2 stay valid
+    piloted = {**registered, "status": "running", "exploration_log": data["exploration_log"]}
+    jsonschema().validate(piloted, schema("experiment-v2"))  # a pilot, then its test: one experiment
+    with pytest.raises(jsonschema().ValidationError):
+        jsonschema().validate(v1, schema("experiment-v2"))
+    for broken in (unlogged, {**unlogged, "exploration_log": []}, {**unlogged, "no_log": ""}, {**data, "no_log": "x"},
+                   no_schema, unregistered, no_outcome, exploratory_verdict, bad_level, undecided, unexplained, unnamed):
         with pytest.raises(jsonschema().ValidationError):
-            jsonschema().validate(broken, schema("experiment-v1"))
+            jsonschema().validate(broken, schema("experiment-v2"))
 
 
 def test_autoresearch_examples_validate() -> None:

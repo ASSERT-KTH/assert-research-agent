@@ -8,7 +8,8 @@ description: Write a pre-registration (hypothesis, data range, procedure, statis
 A result read against a table written *after* it is a negotiation, not a
 measurement. Write the table first, commit it, then run. This is what makes
 a result **CONFIRMATORY**: the analysis can no longer change after the data
-is seen. Anything else is exploratory (use the `explore` skill).
+is seen. Anything else is exploratory (use the `explore` skill), the pilot of
+this experiment included: run it with `osaudit run --explore`.
 
 ## Steps
 
@@ -70,8 +71,9 @@ matter and commit it:
 
 - **Before any data is seen:** `data_seen = false`. Still confirmatory.
 - **After any data is seen:** `data_seen = true`. The result is exploratory
-  (`study/amended`); say so in the report, never under the original
-  verdict.
+  (`study/amended`), or, when the amendment has a `scope`, exactly the
+  decisions it touches are (CONVENTIONS.md, Pre-registration); say so in the
+  report, never under the original verdict.
 
 ## Template
 
