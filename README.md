@@ -48,7 +48,7 @@ means *after* seeing it, you are not measuring, you are negotiating.
 
 In a research agent this is enforced, not just advised:
 
-- the `preregister` skill writes `prereg/<date>-<slug>.md`, with a TOML
+- the `research-method` skill has the agent write `prereg/<date>-<slug>.md`, with a TOML
   front matter (hypothesis, data, α, m, correction, GO/STOP/DISASTER) that
   tools can read;
 - a hook **refuses to run an experiment** until a committed, valid
@@ -110,9 +110,10 @@ Three layers, from always-on to on-demand to enforced:
 - 💬 **Prompt** — `system-prompt.md`, the discipline itself. Loaded into
   every session by a `SessionStart` hook that reads `../system-prompt.md`
   (harness configs cannot replace the system prompt, but can inject context). Shapes how the agent *reasons*.
-- 🧰 **Skills** — [`skills/`](skills/), one `SKILL.md` per procedure,
-  loaded only when the task matches its description. Same format for Claude
-  Code and Codex. Turn principles into steps and templates:
+- 🧰 **Skill** — [`skills/research-method/`](skills/research-method/), loaded
+  only when the task matches its description. Same format for Claude Code and
+  Codex. One skill, because the steps refer to each other; `SKILL.md` says
+  which step applies, and each step is a file of `references/`, read only then:
   - `preregister` — premise check, hypothesis, unseen data range, α, m, GO/STOP/DISASTER table, committed before a confirmatory run
   - `explore` — holdout reserved, exploration log kept as choices are made, output labelled EXPLORATORY, ends in hypotheses to pre-register
   - `validate-instrument` — known-answer check, units, coverage, median/top1
@@ -158,8 +159,7 @@ which take precedence:
 
 This repository is a Claude Code plugin (`.claude-plugin/plugin.json`,
 `skills/`, `hooks/hooks.json`) and a marketplace that lists it
-(`.claude-plugin/marketplace.json`). Install it for every session (the repo
-is private: the machine needs GitHub access to ASSERT-KTH):
+(`.claude-plugin/marketplace.json`). Install it for every session:
 
 ```sh
 claude plugin marketplace add ASSERT-KTH/assert-research-agent
@@ -168,7 +168,7 @@ claude plugin update research-agent@assert-research-agent   # later, to follow m
 ```
 
 Or try a checkout without installing: `claude --plugin-dir /path/to/assert-research-agent`.
-Skills then appear as `research-agent:preregister` etc.
+The skill then appears as `research-agent:research-method`.
 
 ### Codex
 
@@ -196,7 +196,7 @@ curl -o AGENTS.md https://raw.githubusercontent.com/ASSERT-KTH/assert-research-a
 system-prompt.md   the discipline (single source of truth)
 CONVENTIONS.md     the specification of a research repository (shared with osaudit)
 schemas/           JSON Schemas of the structured data files; each file names its schema URL
-skills/            shared SKILL.md procedures
+skills/            the research-method skill, shared
 hooks/             shared hook scripts
 tests/             hook tests and CONVENTIONS.md examples checked against hooks and osaudit (pytest tests/; CI)
 .claude-plugin/    Claude Code plugin manifest and marketplace (the repo root is the plugin)

@@ -1,8 +1,3 @@
----
-name: validate-instrument
-description: Check a measurement tool (script, benchmark harness, metric, parser, log analysis) against an input whose answer is known independently, before trusting its output. Use when a new measurement tool is written or changed, when two measurements disagree, or when a number is orders of magnitude off anything seen before.
----
-
 # Validate the instrument where the answer is known
 
 The most expensive error is a measurement bug, not a reasoning bug. A tool

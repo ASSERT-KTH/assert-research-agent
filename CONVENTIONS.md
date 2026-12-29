@@ -295,7 +295,7 @@ at = "2026-12-16T20:12:31+00:00"
 - An instrument never reads the clock or a file time: a time-dependent value (an age, a duration until now) is computed against the anchor in `$OSAUDIT_NOW`, recorded as `provenance.now` (`results/wall-clock`). A justified exception carries `osaudit: allow results/wall-clock -- <reason>` in a comment on the same line. *Prevents: values that shift between runs, such as ages computed against `now()` at analysis time, or against the modification time of a file.*
 - A results file made by a person (a manual check of an automated classifier) is declared in `[[results.manual]]` with `file`, `by`, `date`, `reason`, and is exempt from provenance. *Prevents: a human judgment passed off as an instrument output, or rejected for not being one.*
 - An exemption or a dependency entry that applies to nothing, inline or in `osaudit.toml`, is a defect (`results/unused`). *Prevents: exemptions that outlive the code they justified.*
-- Every instrument is tested on a known-positive, a known-negative and a boundary case (the `validate-instrument` skill; not yet checked by a tool). *Prevents: trusting the numbers of an unvalidated instrument.*
+- Every instrument is tested on a known-positive, a known-negative and a boundary case (`validate-instrument.md` of the `research-method` skill; not yet checked by a tool). *Prevents: trusting the numbers of an unvalidated instrument.*
 
 ## Quotes
 

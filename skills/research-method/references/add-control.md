@@ -1,8 +1,3 @@
----
-name: add-control
-description: Add a control arm to an experiment — the laziest alternative and the unchanged baseline, measured in the same run, interleaved, with the arm recorded per observation. Use when a rate, speedup or success count is about to be reported, or when a result is compared against "before" or against an absolute bar.
----
-
 # Add a control
 
 A verdict without a control is an artefact. Every rate needs the same rate

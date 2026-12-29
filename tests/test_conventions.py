@@ -58,17 +58,20 @@ def test_validators_agree_on_broken_examples() -> None:
         assert bool(prereg_problems(broken)) and bool(study.prereg_problems(fm)), broken
 
 
+REFERENCES = ROOT / "skills" / "research-method" / "references"
+
+
 def skill_template(name: str) -> str:
-    block = re.search(r"```markdown\n(\+\+\+\n.*?)```", (ROOT / "skills" / name / "SKILL.md").read_text(), re.DOTALL)
-    assert block, f"the {name} skill must hold a template with front matter"
+    block = re.search(r"```markdown\n(\+\+\+\n.*?)```", (REFERENCES / f"{name}.md").read_text(), re.DOTALL)
+    assert block, f"{name}.md of the skill must hold a template with front matter"
     return block.group(1)
 
 
 def log_examples() -> dict[str, str]:
-    return {"CONVENTIONS.md": example("exploratory"), "explore skill": skill_template("explore")}
+    return {"CONVENTIONS.md": example("exploratory"), "explore.md": skill_template("explore")}
 
 
-@pytest.mark.parametrize("where", ["CONVENTIONS.md", "explore skill"])
+@pytest.mark.parametrize("where", ["CONVENTIONS.md", "explore.md"])
 def test_exploration_log_examples_pass_every_validator(where: str) -> None:
     text = log_examples()[where]
     assert log_problems(text) == []
@@ -98,7 +101,7 @@ def test_prereg_template_has_every_key() -> None:
     assert set(schema("prereg-v1")["required"]) <= keys
 
 
-DOCS = [ROOT / "CONVENTIONS.md", ROOT / "README.md", ROOT / "system-prompt.md", *sorted(ROOT.glob("skills/*/SKILL.md")),
+DOCS = [ROOT / "CONVENTIONS.md", ROOT / "README.md", ROOT / "system-prompt.md", *sorted(ROOT.glob("skills/**/*.md")),
         *sorted(ROOT.glob("hooks/*.py")), *sorted(ROOT.glob("schemas/*.json"))]
 
 
@@ -264,3 +267,22 @@ def test_autoresearch_examples_validate() -> None:
     broken_attempt = {**ledger["attempts"][1], "decision": "maybe"}
     with pytest.raises(jsonschema().ValidationError):
         jsonschema().validate({**ledger, "attempts": [broken_attempt]}, schema("ledger-v1"))
+
+
+def test_skill_lists_exactly_its_reference_files() -> None:
+    skill = (REFERENCES.parent / "SKILL.md").read_text()
+    assert set(re.findall(r"references/([\w-]+\.md)", skill)) == {p.name for p in REFERENCES.iterdir()}
+
+
+def test_skill_files_work_outside_this_repository() -> None:
+    """The skill is also installed alone: no relative link may leave its folder, no text may name a skill that is gone."""
+    for p in REFERENCES.parent.rglob("*.md"):
+        text = p.read_text()
+        assert "](../" not in text, p
+        assert not re.search(r"`(explore|preregister|validate-instrument|add-control|report-result)` skill", text), p
+
+
+def test_skill_requires_the_osaudit_that_ci_tests() -> None:
+    required = re.search(r"^  requires: osaudit(>=\S+)$", (REFERENCES.parent / "SKILL.md").read_text(), re.M)
+    assert required
+    assert f"'osaudit{required.group(1)}'" in (ROOT / ".github" / "workflows" / "ci.yml").read_text()

@@ -66,7 +66,7 @@ def committed_preregs_naming(cwd: str, s: Study, ref: str) -> list[str]:
 
 def explore_way(s: Study) -> str:
     return (
-        "or, to look at data first, use the explore skill and run it as "
+        "or, to look at data first, use the research-method skill (explore.md) and run it as "
         f"`osaudit run --explore {s.explore}/<log>.md --input <data> -o {s.results}/<name>.json -- <command>` "
         "(the result is then EXPLORATORY)."
     )
@@ -81,7 +81,7 @@ def confirmatory_reason(cwd: str, s: Study, cmd: str, run: str) -> str | None:
         if not tracked:
             return (
                 f"No committed pre-registration in {s.prereg}/, so this run cannot be confirmatory. "
-                f"Use the preregister skill and commit it; {explore_way(s)}"
+                f"Use the research-method skill (preregister.md) and commit it; {explore_way(s)}"
             )
         if dirty:
             return f"Pre-registration has uncommitted edits ({', '.join(sorted(dirty))}). Commit it before running, so the bar is fixed before the result."
@@ -91,7 +91,7 @@ def confirmatory_reason(cwd: str, s: Study, cmd: str, run: str) -> str | None:
         if not preregs:
             return (
                 f"No committed pre-registration in {s.prereg}/ names {ref}, so this run cannot be confirmatory. "
-                f"Use the preregister skill (its experiments list names {ref}) and commit it; {explore_way(s)}"
+                f"Use the research-method skill (preregister.md; its experiments list names {ref}) and commit it; {explore_way(s)}"
             )
         stale = sorted(dirty.intersection(preregs))
         if stale:
@@ -99,7 +99,7 @@ def confirmatory_reason(cwd: str, s: Study, cmd: str, run: str) -> str | None:
         valid = [p for p in preregs if not prereg_problems(git(cwd, "show", f"HEAD:./{p}"))]
         if not valid:
             problems = "; ".join(prereg_problems(git(cwd, "show", f"HEAD:./{preregs[0]}")))
-            return f"{preregs[0]} is not a machine-readable pre-registration: {problems}. See the preregister skill (TOML front matter), commit, then run."
+            return f"{preregs[0]} is not a machine-readable pre-registration: {problems}. See the research-method skill (preregister.md: TOML front matter), commit, then run."
         if s.osaudit_toml and not any(f"--prereg {p}" in cmd or f"--prereg={p}" in cmd for p in valid):
             return (
                 f"osaudit.toml exists: run it as `osaudit run --prereg {valid[0]} --input <data> -o {s.results}/<name>.json -- <command>`, "
@@ -113,19 +113,19 @@ def exploratory_reason(s: Study, run: Run) -> str | None:
         log = Path(run.here) / run.explore
         problems = log_problems(log.read_text(encoding="utf-8")) if log.is_file() else ["it does not exist"]
         if problems:
-            return f"{run.explore} is not a valid exploration log: {'; '.join(problems)}. See the explore skill."
+            return f"{run.explore} is not a valid exploration log: {'; '.join(problems)}. See the research-method skill (explore.md)."
         return None
     logs = sorted((Path(run.tree) / s.explore).glob("*.md"))
     if not logs:
         return (
-            f"Exploratory run without an exploration log. Use the explore skill: open {s.explore}/<date>-<slug>.md, "
+            f"Exploratory run without an exploration log. Use the research-method skill (explore.md): open {s.explore}/<date>-<slug>.md, "
             "reserve the holdout, then log every data-dependent choice as you make it."
         )
     if all(log_problems(p.read_text(encoding="utf-8")) for p in logs):
         problems = log_problems(logs[0].read_text(encoding="utf-8"))
         return (
             f"No valid exploration log in {s.explore}/ ({logs[0].name}: {'; '.join(problems)}). "
-            "See the explore skill (TOML front matter with schema, mode, holdout, data_seen)."
+            "See the research-method skill (explore.md: TOML front matter with schema, mode, holdout, data_seen)."
         )
     return None
 

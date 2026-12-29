@@ -1,8 +1,3 @@
----
-name: report-result
-description: Record an experiment outcome — positive, negative or null — in the repo's report file in a fixed order, next to its pre-registration. Use after any run that produced a decisive number, when a hypothesis dies, when a previous number turns out wrong, or before telling the operator "it works".
----
-
 # Report the result
 
 Read the verdict off the pre-registered table; do not reinterpret it. Write

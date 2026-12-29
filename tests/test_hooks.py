@@ -53,7 +53,7 @@ def test_unrelated_command_silent(repo: Path) -> None:
 def test_confirmatory_denied_without_prereg(repo: Path) -> None:
     out = gate(repo, "python experiments/run.py")
     assert denied(out)
-    assert "explore skill" in out["hookSpecificOutput"]["permissionDecisionReason"]
+    assert "research-method skill (explore.md)" in out["hookSpecificOutput"]["permissionDecisionReason"]
 
 
 def prereg(repo: Path, name: str, text: str, commit: bool = True) -> None:

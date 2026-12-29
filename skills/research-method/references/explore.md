@@ -1,8 +1,3 @@
----
-name: explore
-description: Run an exploratory analysis honestly — open an exploration log in explore/, record every data-dependent choice as it is made, label all output EXPLORATORY, and end with hypotheses to pre-register on unseen data. Use when looking at data without a committed pre-registration, after a confirmatory test came out empty and you want to look further, when picking a window, subset or threshold by eye, or when the operator asks "what's in the data?".
----
-
 # Explore, and say so
 
 Exploratory = the analysis could still change after seeing the data
@@ -39,7 +34,7 @@ job.
    name; what you looked at in any other way is known only from this list.
 6. **Close with hypotheses**, each stated so it can be pre-registered: the
    claim, every fork turned into a fixed parameter, and the unseen data it
-   would be tested on. Promote one with the `preregister` skill
+   would be tested on. Promote one with `preregister.md`
    (`Origin: explore/<file>.md`).
 
 ## Template

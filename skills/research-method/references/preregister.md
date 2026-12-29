@@ -1,14 +1,9 @@
----
-name: preregister
-description: Write a pre-registration (hypothesis, data range, procedure, statistic and α, decision rule, number of tests, GO/STOP/DISASTER) into prereg/ before a confirmatory run of any experiment, benchmark, ablation or evaluation. Use before the first run of anything whose result will decide or confirm something, when the operator asks "does X help?", and when promoting an exploratory finding to a confirmatory test.
----
-
 # Pre-register before measuring
 
 A result read against a table written *after* it is a negotiation, not a
 measurement. Write the table first, commit it, then run. This is what makes
 a result **CONFIRMATORY**: the analysis can no longer change after the data
-is seen. Anything else is exploratory (use the `explore` skill), the pilot of
+is seen. Anything else is exploratory (`explore.md`), the pilot of
 this experiment included: run it with `osaudit run --explore`.
 
 ## Steps
@@ -79,7 +74,7 @@ matter and commit it:
 
 The front matter is the machine-readable part (CONVENTIONS.md, Study); every
 key is mandatory except `amendments`, and `schema` is exactly the URL shown
-([`schemas/prereg-v1.json`](../../schemas/prereg-v1.json)). The body is for humans.
+([`schemas/prereg-v1.json`](https://github.com/ASSERT-KTH/assert-research-agent/blob/main/schemas/prereg-v1.json)). The body is for humans.
 
 ```markdown
 +++
